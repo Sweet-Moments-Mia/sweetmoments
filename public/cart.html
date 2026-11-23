@@ -30,17 +30,23 @@
         <h3 style="margin:0">Ваши податоци</h3>
         <div class="notice hidden" id="announceBox"><span data-i="calendar"></span><b id="announceText"></b></div>
         <div class="form-row">
-          <label>Име и презиме *<input name="name" required maxlength="100" autocomplete="name"></label>
-          <label>Телефон *<input name="phone" required maxlength="40" type="tel" autocomplete="tel" placeholder="07X XXX XXX"></label>
+          <label>Име *<input name="firstName" required maxlength="60" autocomplete="given-name"></label>
+          <label>Презиме *<input name="lastName" required maxlength="60" autocomplete="family-name"></label>
         </div>
-        <label>Е-пошта <small>(препорачано – за потврда и известувања за нарачката)</small><input name="email" type="email" maxlength="120" autocomplete="email" placeholder="ime@primer.com"></label>
         <div class="form-row">
-          <label>Преземање
+          <label>Телефон *<input name="phone" required maxlength="40" type="tel" autocomplete="tel" placeholder="07X XXX XXX"></label>
+          <label>Е-пошта * <small>(за потврда на нарачката)</small><input name="email" required type="email" maxlength="120" autocomplete="email" placeholder="ime@primer.com"></label>
+        </div>
+        <div class="form-row">
+          <label>Преземање *
             <select name="delivery"><option value="pickup">Лично подигање</option><option value="delivery">Достава</option></select>
           </label>
           <label>Потребно до датум<input name="date" type="date"></label>
         </div>
-        <label id="addrWrap" class="hidden">Адреса за достава<input name="address" maxlength="300" autocomplete="street-address"></label>
+        <div class="form-row hidden" id="addrWrap">
+          <label>Адреса за достава *<input name="address" maxlength="300" autocomplete="street-address" placeholder="Улица и број"></label>
+          <label>Град *<input name="city" maxlength="80" autocomplete="address-level2" placeholder="на пр. Кочани"></label>
+        </div>
         <label>Забелешка <small>(посебни желби, алергии…)</small><textarea name="note" maxlength="2000"></textarea></label>
         <div class="notice"><span data-i="phone"></span><span>По нарачката <b>ќе ве контактираме по телефон</b> за потврда, цена на достава и време на преземање. <b>Плаќањето е при преземање.</b> <span id="deliveryInfo"></span></span></div>
         <label class="check"><input type="checkbox" name="consent" required><span>Се согласувам моите податоци да се користат за обработка на нарачката според <a href="/privacy.html" target="_blank">Политиката за приватност</a> и ги прифаќам <a href="/terms.html" target="_blank">Условите за нарачка</a>.</span></label>
@@ -64,7 +70,7 @@ SM.ready.then(d => {
   document.getElementById('deliveryInfo').textContent = s.deliveryInfo || '';
   if (s.announcement) { document.getElementById('announceText').textContent = s.announcement; document.getElementById('announceBox').classList.remove('hidden'); }
   const form = document.getElementById('checkout');
-  form.delivery.onchange = () => document.getElementById('addrWrap').classList.toggle('hidden', form.delivery.value !== 'delivery');
+  SM.setupOrderForm(form);
   form.date.min = new Date().toISOString().slice(0, 10);
   document.querySelectorAll('[name=packing]').forEach(r => r.onchange = draw);
 
@@ -149,7 +155,7 @@ SM.ready.then(d => {
 
   form.onsubmit = async e => {
     e.preventDefault();
-    if (!form.reportValidity()) return;
+    if (!SM.checkForm(form)) return;
     const btn = document.getElementById('submitBtn');
     btn.disabled = true; btn.textContent = 'Се испраќа…';
     try {

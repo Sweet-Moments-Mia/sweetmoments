@@ -370,16 +370,35 @@ app.get('/api/public', (req, res) => {
   });
 });
 
+// Име, презиме, телефон и е-пошта – задолжителни во сите форми
+function personFields(b) {
+  const firstName = str(b.firstName, 60), lastName = str(b.lastName, 60);
+  const p = {
+    firstName, lastName,
+    name: (firstName || lastName) ? `${firstName} ${lastName}`.trim() : str(b.name, 100),
+    phone: str(b.phone, 40), email: str(b.email, 120).toLowerCase()
+  };
+  if (!firstName) throw new Error('Внесете име.');
+  if (!lastName) throw new Error('Внесете презиме.');
+  if ((p.phone.match(/\d/g) || []).length < 6) throw new Error('Внесете валиден телефонски број.');
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(p.email)) throw new Error('Внесете валидна е-пошта.');
+  return p;
+}
 function customerFields(b) {
   const c = {
-    name: str(b.name, 100), phone: str(b.phone, 40), email: str(b.email, 120),
-    address: str(b.address, 300), delivery: b.delivery === 'delivery' ? 'delivery' : 'pickup',
+    ...personFields(b),
+    delivery: b.delivery === 'delivery' ? 'delivery' : 'pickup',
+    address: str(b.address, 300), city: str(b.city, 80),
     date: str(b.date, 20), note: str(b.note, 2000)
   };
-  if (!c.name || !c.phone) throw new Error('Внесете име и телефон.');
+  if (c.delivery === 'delivery') {
+    if (!c.address) throw new Error('Внесете адреса за достава.');
+    if (!c.city) throw new Error('Внесете град за достава.');
+  } else { c.address = ''; c.city = ''; }
   if (!bool(b.consent)) throw new Error('Потребна е согласност со Политиката за приватност.');
   return c;
 }
+const fullAddress = c => [c.address, c.city].filter(Boolean).join(', ');
 
 // ---------- Известување по е-пошта за нова нарачка ----------
 // Начин 1 (препорачан за бесплатен Render): Brevo преку HTTPS → BREVO_API_KEY (+ MAIL_FROM = потврдена адреса во Brevo)
@@ -450,7 +469,7 @@ function customerEmail(o, { title, text, extra = [], review = false }, base) {
   const s = db.settings;
   const contact = [s.phone && `Телефон: ${s.phone}`, (s.email || notifyTo()) && `Е-пошта: ${s.email || notifyTo()}`].filter(Boolean);
   const summary = orderSummary(o);
-  const pickup = o.customer.delivery === 'delivery' ? `Достава${o.customer.address ? ': ' + o.customer.address : ''}` : 'Лично подигање';
+  const pickup = o.customer.delivery === 'delivery' ? `Достава${o.customer.address ? ': ' + fullAddress(o.customer) : ''}` : 'Лично подигање';
   const when = fmtDay(o.customer.date);
   const plain = [`Здраво ${o.customer.name},`, '', text, ...extra, '', `Нарачка #${o.number}`, ...summary.map(r => '• ' + r),
     `Преземање: ${pickup}`, when && `Потребно до: ${when}`, '', ...contact, '', 'Секој момент заслужува нешто слатко,', 'Sweet Moments']
@@ -494,7 +513,7 @@ function notify(subject, lines) {
 }
 function customerText(c) {
   return [`Име: ${c.name}`, `Телефон: ${c.phone}`, c.email && `Е-пошта: ${c.email}`,
-    `Преземање: ${c.delivery === 'delivery' ? 'Достава' : 'Лично подигање'}`, c.address && `Адреса: ${c.address}`,
+    `Преземање: ${c.delivery === 'delivery' ? 'Достава' : 'Лично подигање'}`, c.address && `Адреса: ${fullAddress(c)}`,
     c.date && `Потребно до: ${c.date}`, c.note && `Забелешка: ${c.note}`];
 }
 
@@ -617,10 +636,13 @@ app.post('/api/reviews', rateLimit(5, 60 * 60 * 1000), upload.single('photo'), (
 // Контакт порака
 app.post('/api/messages', rateLimit(10, 60 * 60 * 1000), (req, res) => {
   const b = req.body || {};
-  const m = { id: uid(), name: str(b.name, 100), contact: str(b.contact, 120), text: str(b.text, 3000), read: false, createdAt: Date.now() };
-  if (!m.name || !m.contact || !m.text) return res.status(400).json({ error: 'Пополнете ги сите полиња.' });
+  let p;
+  try { p = personFields(b); } catch (e) { return res.status(400).json({ error: e.message }); }
+  const text = str(b.text, 3000);
+  if (!text) return res.status(400).json({ error: 'Напишете порака.' });
+  const m = { id: uid(), ...p, contact: `${p.phone} · ${p.email}`, text, read: false, createdAt: Date.now() };
   db.messages.push(m); save();
-  notify(`Нова порака од ${m.name}`, [`Име: ${m.name}`, `Контакт: ${m.contact}`, '', m.text]);
+  notify(`Нова порака од ${m.name}`, [`Име: ${m.name}`, `Телефон: ${p.phone}`, `Е-пошта: ${p.email}`, '', m.text]);
   res.json({ ok: true });
 });
 

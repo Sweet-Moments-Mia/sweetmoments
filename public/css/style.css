@@ -94,7 +94,7 @@ p { margin: 0 0 1em; }
 .link-btn:hover { color: var(--wine); }
 
 .form { display: grid; gap: 18px; }
-.form-row { display: grid; gap: 18px; grid-template-columns: 1fr 1fr; }
+.form-row { display: grid; gap: 18px; grid-template-columns: 1fr 1fr; align-items: end; }
 @media (max-width: 640px) { .form-row { grid-template-columns: 1fr; } }
 label { font-weight: 700; font-size: .84rem; display: flex; flex-wrap: wrap; align-items: baseline; column-gap: 6px; row-gap: 7px; color: var(--ink); }
 label > input:not([type=checkbox]):not([type=radio]), label > select, label > textarea { flex-basis: 100%; }
@@ -114,6 +114,8 @@ input[type=checkbox], input[type=radio] { width: 18px; height: 18px; accent-colo
 .choice b { display: block; color: var(--ink); font-size: .95rem; }
 .choice .muted { font-size: .84rem; }
 .choice input { margin-top: 3px; }
+form.tried input:invalid, form.tried textarea:invalid, form.tried select:invalid { border-color: #c0392b; box-shadow: 0 0 0 3px rgba(192, 57, 43, .1); }
+form.tried .check input:invalid + span { color: #c0392b; }
 .form-section-title { font-family: var(--serif); font-size: 1.4rem; color: var(--wine-dark); margin: 6px 0 -4px; }
 .divider { border: 0; border-top: 1px solid var(--line); margin: 6px 0; width: 100%; }
 

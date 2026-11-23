@@ -50,16 +50,20 @@
       <hr class="divider">
       <div class="form-section-title">Ваши податоци</div>
       <div class="form-row">
-        <label>Име и презиме *<input name="name" required maxlength="100" autocomplete="name"></label>
-        <label>Телефон *<input name="phone" required type="tel" maxlength="40" autocomplete="tel" placeholder="07X XXX XXX"></label>
+        <label>Име *<input name="firstName" required maxlength="60" autocomplete="given-name"></label>
+        <label>Презиме *<input name="lastName" required maxlength="60" autocomplete="family-name"></label>
       </div>
       <div class="form-row">
-        <label>Е-пошта <small>(препорачано – за потврда и известувања за нарачката)</small><input name="email" type="email" maxlength="120" autocomplete="email" placeholder="ime@primer.com"></label>
+        <label>Телефон *<input name="phone" required type="tel" maxlength="40" autocomplete="tel" placeholder="07X XXX XXX"></label>
+        <label>Е-пошта * <small>(за потврда и понуда)</small><input name="email" required type="email" maxlength="120" autocomplete="email" placeholder="ime@primer.com"></label>
+      </div>
+      <div class="form-row">
+        <label>Преземање *<select name="delivery"><option value="pickup">Лично подигање</option><option value="delivery">Достава</option></select></label>
         <label>Потребно до датум<input name="date" type="date"></label>
       </div>
-      <div class="form-row">
-        <label>Преземање<select name="delivery"><option value="pickup">Лично подигање</option><option value="delivery">Достава</option></select></label>
-        <label id="addrWrap" class="hidden">Адреса за достава<input name="address" maxlength="300"></label>
+      <div class="form-row hidden" id="addrWrap">
+        <label>Адреса за достава *<input name="address" maxlength="300" autocomplete="street-address" placeholder="Улица и број"></label>
+        <label>Град *<input name="city" maxlength="80" autocomplete="address-level2" placeholder="на пр. Кочани"></label>
       </div>
       <label>Дополнителна забелешка<textarea name="note" maxlength="2000" style="min-height:90px"></textarea></label>
       <div class="notice"><span data-i="phone"></span><span>Цената зависи од сложеноста и количината. <b>Ќе ве повикаме по телефон</b> со понуда пред да започнеме со изработка.</span></div>
@@ -77,7 +81,7 @@ const form = document.getElementById('form');
 const occ = new URLSearchParams(location.search).get('occasion');
 if (occ) [...form.occasion.options].forEach(o => { if (o.text === occ) o.selected = true; });
 form.date.min = new Date().toISOString().slice(0, 10);
-form.delivery.onchange = () => document.getElementById('addrWrap').classList.toggle('hidden', form.delivery.value !== 'delivery');
+SM.setupOrderForm(form);
 let files = [];
 const input = document.getElementById('files'), drop = document.getElementById('drop');
 function drawPreviews() {
@@ -103,7 +107,7 @@ drop.ondrop = e => { e.preventDefault(); drop.classList.remove('over'); addFiles
 
 form.onsubmit = async e => {
   e.preventDefault();
-  if (!form.reportValidity()) return;
+  if (!SM.checkForm(form)) return;
   const btn = document.getElementById('submitBtn');
   btn.disabled = true; btn.textContent = 'Се испраќа…';
   const fd = new FormData(form);

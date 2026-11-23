@@ -22,8 +22,12 @@
     <form class="card card-pad form" id="form">
       <h3 style="margin:0">Испратете порака</h3>
       <div class="form-row">
-        <label>Име *<input name="name" required maxlength="100" autocomplete="name"></label>
-        <label>Телефон или е-пошта *<input name="contact" required maxlength="120"></label>
+        <label>Име *<input name="firstName" required maxlength="60" autocomplete="given-name"></label>
+        <label>Презиме *<input name="lastName" required maxlength="60" autocomplete="family-name"></label>
+      </div>
+      <div class="form-row">
+        <label>Телефон *<input name="phone" required type="tel" maxlength="40" autocomplete="tel" placeholder="07X XXX XXX"></label>
+        <label>Е-пошта *<input name="email" required type="email" maxlength="120" autocomplete="email" placeholder="ime@primer.com"></label>
       </div>
       <label>Порака *<textarea name="text" required maxlength="3000" style="min-height:170px"></textarea></label>
       <p class="muted small" style="margin:0">Податоците ги користиме само за да ви одговориме (<a href="/privacy.html">Политика за приватност</a>).</p>
@@ -45,13 +49,17 @@ SM.ready.then(d => {
   ].filter(Boolean).join('');
   document.getElementById('social').innerHTML = SM.socialButtons(s);
 });
-document.getElementById('form').onsubmit = async ev => {
+const cform = document.getElementById('form');
+cform.noValidate = true;
+SM.liveCheck(cform);
+cform.onsubmit = async ev => {
   ev.preventDefault();
   const f = ev.target, btn = document.getElementById('btn');
+  if (!SM.checkForm(f)) return;
   btn.disabled = true;
   try {
     await SM.postJSON('/api/messages', Object.fromEntries(new FormData(f)));
-    f.reset(); SM.toast('Пораката е испратена. Ви благодариме!');
+    f.reset(); f.classList.remove('tried'); SM.toast('Пораката е испратена. Ви благодариме!');
   } catch (err) { SM.toast(err.message, true); }
   btn.disabled = false;
 };

@@ -253,7 +253,7 @@
           ${o.mails?.length ? `<div class="muted small">✉️ Испратени мејлови до купувачот: ${o.mails.map(m => `<b>${esc(m.tag)}</b> (${date(m.at)})`).join(' · ')}</div>` : ''}
           <div class="info-cols">
             <div><small>Клиент</small><b>${esc(c.name)}</b><br><a href="tel:${esc(c.phone)}">${esc(c.phone)}</a>${c.email ? `<br><a href="mailto:${esc(c.email)}">${esc(c.email)}</a>` : ''}</div>
-            <div><small>Преземање</small>${c.delivery === 'delivery' ? 'Достава' : 'Лично подигање'}${c.address ? `<br>${esc(c.address)}` : ''}</div>
+            <div><small>Преземање</small>${c.delivery === 'delivery' ? 'Достава' : 'Лично подигање'}${c.address ? `<br>${esc(c.address)}` : ''}${c.city ? `<br><b>${esc(c.city)}</b>` : ''}</div>
             <div><small>Потребно до</small>${c.date ? `<b>${esc(fmtDay(c.date))}</b>` : '—'}</div>
             <div><small>Пакување</small>${o.packing === 'individual' ? 'Секое посебно' : 'Заедно во кутија'}</div>
           </div>
@@ -429,7 +429,7 @@
     if (!D.messages.length) rows.innerHTML = '<div class="card empty-state">Нема пораки.</div>';
     for (const m of [...D.messages].reverse()) {
       const c = h(`<div class="card row-card" style="${m.read ? 'opacity:.72' : ''}">
-        <div class="order-head"><div class="actions"><b>${esc(m.name)}</b><span class="muted">${esc(m.contact)}</span>${m.read ? '' : '<span class="pill pending">нова</span>'}</div><span class="muted small">${date(m.createdAt)}</span></div>
+        <div class="order-head"><div class="actions"><b>${esc(m.name)}</b>${m.phone ? `<a href="tel:${esc(m.phone)}">${esc(m.phone)}</a>` : ''}${m.email ? `<a href="mailto:${esc(m.email)}">${esc(m.email)}</a>` : ''}${!m.phone && !m.email ? `<span class="muted">${esc(m.contact)}</span>` : ''}${m.read ? '' : '<span class="pill pending">нова</span>'}</div><span class="muted small">${date(m.createdAt)}</span></div>
         <p style="margin:0;white-space:pre-wrap">${esc(m.text)}</p>
         <div class="actions"><button class="btn btn-sm btn-outline tog">${m.read ? 'Означи како непрочитана' : 'Означи како прочитана'}</button><button class="btn btn-sm btn-ghost del danger">Избриши</button></div></div>`);
       c.querySelector('.tog').onclick = act(async () => { await api('PUT', `/api/admin/messages/${m.id}`, { read: !m.read }); await reload(); });

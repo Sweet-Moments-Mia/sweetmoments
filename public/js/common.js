@@ -229,6 +229,44 @@ const SM = (() => {
     </div>`;
   }
 
+  // ---------- Проверка на форми (пораки на македонски) ----------
+  function fieldMsg(el) {
+    const v = (el.value || '').trim();
+    if (el.type === 'checkbox') return el.checked ? '' : 'Потребна е ваша согласност.';
+    if (!v) return 'Ова поле е задолжително.';
+    if (el.type === 'email' && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v)) return 'Внесете валидна е-пошта (на пр. ime@primer.com).';
+    if (el.type === 'tel' && (v.match(/\d/g) || []).length < 6) return 'Внесете валиден телефонски број.';
+    return '';
+  }
+  function checkForm(form) {
+    form.classList.add('tried');
+    let first = null;
+    for (const el of form.querySelectorAll('input, select, textarea')) {
+      if (!el.required || el.closest('.hidden')) { el.setCustomValidity(''); continue; }
+      const msg = fieldMsg(el);
+      el.setCustomValidity(msg);
+      if (msg && !first) first = el;
+    }
+    if (first) { first.reportValidity(); first.focus(); return false; }
+    return true;
+  }
+  // Пораката за грешка се ажурира додека купувачот пишува
+  function liveCheck(form) {
+    const upd = e => { const el = e.target; if (el.setCustomValidity) el.setCustomValidity(el.required && form.classList.contains('tried') ? fieldMsg(el) : ''); };
+    form.addEventListener('input', upd); form.addEventListener('change', upd);
+  }
+  // Форма за нарачка: при „Достава“ адресата и градот стануваат задолжителни
+  function setupOrderForm(form) {
+    const wrap = form.querySelector('#addrWrap');
+    const sync = () => {
+      const on = form.delivery.value === 'delivery';
+      wrap.classList.toggle('hidden', !on);
+      form.address.required = on; form.city.required = on;
+    };
+    form.delivery.addEventListener('change', sync); sync();
+    liveCheck(form);
+  }
+
   const stars = n =>'★'.repeat(n) + '☆'.repeat(5 - n);
 
   // Порака по успешна нарачка – „ќе ве контактираме“
@@ -240,5 +278,5 @@ const SM = (() => {
 
   const ready = load().then(d => { renderChrome(d); return d; });
 
-  return { load, ready, esc, money, getCart, setCart, addProduct, addPackage, toast, qtyControl, postJSON, postForm, lightbox, stars, socialButtons, socialIcons, safeUrl, successHtml, I, store, ingredientsHtml, allergens, discountFor, nextDiscount, discountTier };
+  return { load, ready, esc, money, getCart, setCart, addProduct, addPackage, toast, qtyControl, postJSON, postForm, lightbox, stars, socialButtons, socialIcons, safeUrl, successHtml, I, store, ingredientsHtml, allergens, discountFor, nextDiscount, discountTier, checkForm, setupOrderForm, liveCheck };
 })();

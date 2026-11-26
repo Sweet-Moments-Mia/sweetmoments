@@ -153,6 +153,10 @@ async function loadDb() {
     db.gallery.push(...designs.map(([, n], i) => ({ id: uid(), image: img(n), caption: '', category: 'praznici', createdAt: t - i * 0.00001 })));
     db.catalogVersion = 9;
   }
+  if (db.catalogVersion < 10) { // празничен изглед вклучен за сезоната
+    db.settings.festive = true;
+    db.catalogVersion = 10;
+  }
   save();
   await store.flush();
 }
@@ -721,6 +725,7 @@ app.put('/api/admin/settings', upload.single('logo'), (req, res) => {
     if (k in b) s[k] = str(b[k], 3000);
   }
   if ('individualWrapPrice' in b) s.individualWrapPrice = num(b.individualWrapPrice);
+  if ('festive' in b) s.festive = bool(b.festive);
   if ('disc1Min' in b) {
     s.discounts = [[b.disc1Min, b.disc1Pct], [b.disc2Min, b.disc2Pct]]
       .map(([m, p]) => ({ min: Math.floor(num(m)), pct: Math.min(90, num(p)) })).filter(t => t.min > 0 && t.pct > 0);

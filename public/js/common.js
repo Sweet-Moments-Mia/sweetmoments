@@ -155,6 +155,12 @@ const SM = (() => {
     updateCount();
     cookieBanner();
     reveal();
+    // Празничен изглед (снег, гирланда, топки) – се вклучува од админ
+    if (s.festive && document.getElementById('siteHeader') && !document.getElementById('festiveJs')) {
+      const sc = document.createElement('script');
+      sc.id = 'festiveJs'; sc.src = '/js/festive.js'; sc.defer = true;
+      document.body.appendChild(sc);
+    }
   }
 
   // ---------- Известување за колачиња (cookies) ----------

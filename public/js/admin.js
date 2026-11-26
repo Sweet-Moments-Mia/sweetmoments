@@ -443,6 +443,10 @@
   function settings(v) {
     const s = D.settings;
     const f = h(`<form class="rows">
+      <div class="card card-pad form"><p class="panel-title" style="margin:0">Празничен изглед</p>
+        <label class="toggle" style="font-size:.95rem"><input type="checkbox" name="festive" ${s.festive ? 'checked' : ''}> ❄ Снег што паѓа, новогодишни светилки и украси на страната</label>
+        <p class="muted small" style="margin:0">По празниците исклучете го и зачувајте. Посетителите можат сами да го исклучат снегот со копчето ❄ долу десно.</p>
+      </div>
       <div class="card card-pad form"><p class="panel-title" style="margin:0">Текстови на страната</p>
         <div class="form-row"><label>Слоган (МК)<input name="sloganMk" value="${esc(s.sloganMk)}"></label><label>Слоган (EN)<input name="sloganEn" value="${esc(s.sloganEn)}"></label></div>
         <label>Текст на почетната страна<textarea name="heroText">${esc(s.heroText)}</textarea></label>
@@ -481,6 +485,7 @@
       const fd = new FormData(f);
       if (!f.logo.files.length) fd.delete('logo');
       fd.set('removeLogo', !!f.removeLogo?.checked);
+      fd.set('festive', f.festive.checked);
       const r = await fetch('/api/admin/settings', { method: 'PUT', body: fd });
       if (!r.ok) throw new Error((await r.json().catch(() => ({}))).error || 'Грешка');
       toast('Промените се зачувани'); await reload();

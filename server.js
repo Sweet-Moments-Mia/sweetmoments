@@ -158,6 +158,15 @@ async function loadDb() {
     db.catalogVersion = 10;
   }
   if (db.catalogVersion < 11) applyRealPhotosV11();
+  if (db.catalogVersion < 12) { // вистински фотографии како главни слики + Куќичка и Свеќа во продажба
+    const R = n => '/images/r/nase-' + String(n).padStart(2, '0') + '.jpg';
+    const set = { 'Човече': 1, 'Елка': 20, 'Снешко': 5, 'Ѕвезда со мрвици': 19 };
+    for (const p of db.products) {
+      if (set[p.name] && !String(p.image || '').startsWith('/uploads/')) p.image = R(set[p.name]);
+      if ((p.name === 'Куќичка' || p.name === 'Свеќа') && !p.price) { p.price = 30; p.active = true; }
+    }
+    db.catalogVersion = 12;
+  }
   save();
   await store.flush();
 }

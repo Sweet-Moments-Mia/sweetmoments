@@ -157,9 +157,46 @@ async function loadDb() {
     db.settings.festive = true;
     db.catalogVersion = 10;
   }
+  if (db.catalogVersion < 11) applyRealPhotosV11();
   save();
   await store.flush();
 }
+// Вистински фотографии од колачињата (декември 2026): нови дизајни, Куќичка и Свеќа (скриени), галерија
+function applyRealPhotosV11() {
+  const R = n => '/images/r/nase-' + String(n).padStart(2, '0') + '.jpg';
+  const find = name => db.products.find(p => p.name === name);
+  const addDesigns = (product, list) => {
+    const p = find(product);
+    if (!p) return;
+    p.designs ||= [];
+    for (const [name, n] of list) if (!p.designs.some(d => d.name === name)) p.designs.push({ id: uid(), name, image: R(n) });
+  };
+  addDesigns('Круг', [['Црвена со бели линии', 6], ['Снежна топка', 8], ['Сини снежни топки', 10], ['Бела елка на сино', 11],
+    ['Елф', 12], ['Смешен ирвас', 13], ['Хо хо хо', 14], ['Светилки на бело', 22], ['Дедо Мраз – појас', 25], ['Сина снегулка на бело', 28]]);
+  addDesigns('Квадрат', [['Мразулци и топки', 31]]);
+  addDesigns('Правоаголник', [['Ho Ho (црвено)', 2], ['Подарок', 34]]);
+  addDesigns('Ракавица', [['Црвена со точки', 7], ['Црвена со снегулка', 27]]);
+  // Ирвас: класичен (постоечка слика) + со светилки
+  const irvas = find('Ирвас');
+  if (irvas && !(irvas.designs || []).length) {
+    irvas.designs = [{ id: uid(), name: 'Класичен', image: irvas.image || '/images/c/irvas-oblik.jpg' }, { id: uid(), name: 'Со светилки', image: R(33) }];
+    if (!irvas.description) irvas.description = 'Изберете дизајн.';
+  }
+  // Нови облици – скриени додека не се внесе цена и големина во админ
+  const newP = (name, n, description) => {
+    if (find(name)) return;
+    db.products.push({ id: uid(), name, price: 0, size: '', image: R(n), category: 'praznici', description, active: false, designs: [] });
+  };
+  newP('Куќичка', 4, 'Новогодишна куќичка со снег на покривот.');
+  newP('Свеќа', 24, 'Божиќна свеќа.');
+  // Галерија: вистинските фотографии најгоре
+  const t = Date.now() + 5000;
+  const have = new Set(db.gallery.map(g => g.image));
+  for (let i = 1; i <= 35; i++) if (!have.has(R(i))) db.gallery.push({ id: uid(), image: R(i), caption: '', category: 'praznici', createdAt: t - i });
+  db.catalogVersion = 11;
+  console.log('Вистинските фотографии се додадени (верзија 11).');
+}
+
 // Ценовник „Новогодишна колекција“ (ноември 2026) – еднократно ги заменува привремените колачиња и пакети
 function applyCatalogV2() {
   const C = '/images/c/';

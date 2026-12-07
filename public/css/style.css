@@ -145,6 +145,9 @@ form.tried .check input:invalid + span { color: #c0392b; }
 .design img { width: 100%; height: 100%; object-fit: cover; border-radius: 50%; }
 .design:hover { transform: scale(1.08); }
 .design.on { border-color: var(--wine); }
+.designs.collapsed .design.extra { display: none; }
+.design.more-d { background: var(--wine-soft); color: var(--wine); font: 800 .72rem var(--sans); }
+.design.more-d:hover { background: var(--wine); color: #fff; }
 .price-note { display: flex; gap: 10px; align-items: flex-start; justify-content: center; text-align: center; color: var(--wine-dark); font-weight: 600; font-size: .9rem; margin: -18px auto 34px; max-width: 720px; }
 .price-note .ico { color: var(--gold); margin-top: 2px; }
 .product-meta { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-top: 6px; }

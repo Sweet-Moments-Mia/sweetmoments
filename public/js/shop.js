@@ -14,16 +14,18 @@ const Shop = (() => {
         <div class="product-media">${(design?.image || p.image) ? `<img src="${esc(design?.image || p.image)}" alt="${esc(p.name)}" loading="lazy">` : `<div class="ph"><img src="/images/logo.svg" alt=""><span>Слика наскоро</span></div>`}${designs.length > 1 ? `<span class="design-count">${designs.length} дизајни</span>` : ''}</div>
         <div class="product-body">
           <h3>${esc(p.name)}</h3>
-          ${designs.length ? `<div class="design-name">Дизајн: <b>${esc(design.name)}</b></div><div class="designs" role="listbox" aria-label="Изберете дизајн">${designs.map((d, i) =>
-            `<button type="button" class="design${i === 0 ? ' on' : ''}" data-i="${i}" title="${esc(d.name)}" aria-label="${esc(d.name)}">${d.image ? `<img src="${esc(d.image)}" alt="" loading="lazy">` : esc(d.name[0])}</button>`).join('')}</div>`
+          ${designs.length ? `<div class="design-name">Дизајн: <b>${esc(design.name)}</b></div><div class="designs${designs.length > 10 ? ' collapsed' : ''}" role="listbox" aria-label="Изберете дизајн">${designs.map((d, i) =>
+            `<button type="button" class="design${i === 0 ? ' on' : ''}${i >= 9 && designs.length > 10 ? ' extra' : ''}" data-i="${i}" title="${esc(d.name)}" aria-label="${esc(d.name)}">${d.image ? `<img src="${esc(d.image)}" alt="" loading="lazy">` : esc(d.name[0])}</button>`).join('')}${designs.length > 10 ? `<button type="button" class="design more-d" aria-label="Прикажи ги сите дизајни">+${designs.length - 9}</button>` : ''}</div>`
             : (p.description ? `<p class="product-desc">${esc(p.description)}</p>` : '')}
           <div class="product-meta"><span class="price">${money(p.price)}</span>${p.size ? `<span class="size">${esc(p.size)}</span>` : ''}</div>
           <div class="product-actions"></div>
         </div>`;
       const media = card.querySelector('.product-media');
-      card.querySelectorAll('.design').forEach(b => b.onclick = () => {
+      const moreBtn = card.querySelector('.more-d');
+      if (moreBtn) moreBtn.onclick = () => { card.querySelector('.designs').classList.remove('collapsed'); moreBtn.remove(); };
+      card.querySelectorAll('.design:not(.more-d)').forEach(b => b.onclick = () => {
         design = designs[+b.dataset.i];
-        card.querySelectorAll('.design').forEach(x => x.classList.toggle('on', x === b));
+        card.querySelectorAll('.design:not(.more-d)').forEach(x => x.classList.toggle('on', x === b));
         card.querySelector('.design-name b').textContent = design.name;
         const img = media.querySelector('img'); if (img && design.image) img.src = design.image;
       });

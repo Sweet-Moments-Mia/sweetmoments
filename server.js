@@ -906,6 +906,60 @@ app.delete('/api/admin/reviews/:id', (req, res) => {
 });
 
 // Нарачки
+// Рачно внесена нарачка (од Instagram, Facebook, телефон...) – ја внесува админот
+const SOURCES = ['Instagram', 'Facebook', 'Телефон', 'Лично', 'Друго'];
+function manualOrder(b, o) {
+  const name = str(b.name, 100);
+  if (!name) throw new Error('Внесете име на купувачот.');
+  const date = str(b.date, 20);
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) throw new Error('Изберете датум „потребно до“.');
+  const delivery = b.delivery === 'delivery' ? 'delivery' : 'pickup';
+  const lines = [];
+  let sum = 0, cookieCount = 0;
+  for (const it of (Array.isArray(b.lines) ? b.lines : []).slice(0, 50)) {
+    const qty = Math.min(5000, Math.floor(num(it.qty)));
+    if (qty < 1) continue;
+    let line;
+    if (it.productId) {
+      const p = db.products.find(x => x.id === it.productId);
+      if (!p) throw new Error('Невалидно колаче.');
+      const design = p.designs?.length ? ((p.designs.find(d => d.name === it.design) || {}).name || '') : '';
+      line = { type: 'product', name: p.name, design, size: p.size, qty, unit: num(p.price), sum: num(p.price) * qty };
+    } else {
+      const lname = str(it.name, 200);
+      if (!lname) continue;
+      const unit = Math.max(0, num(it.unit));
+      line = { type: 'other', name: lname, design: '', qty, unit, sum: unit * qty };
+    }
+    lines.push(line); sum += line.sum; cookieCount += qty;
+  }
+  if (!lines.length) throw new Error('Додадете барем една ставка (колаче и количина).');
+  const total = b.total === '' || b.total == null ? sum : Math.max(0, num(b.total));
+  Object.assign(o, {
+    source: SOURCES.includes(b.source) ? b.source : 'Друго',
+    customer: {
+      firstName: '', lastName: '', name, phone: str(b.phone, 40), email: str(b.email, 120).toLowerCase(),
+      delivery, address: delivery === 'delivery' ? str(b.address, 300) : '', city: delivery === 'delivery' ? str(b.city, 80) : '',
+      date, note: str(b.note, 2000)
+    },
+    packing: b.packing === 'individual' ? 'individual' : 'together',
+    lines, cookieCount, discountPct: 0, discount: 0, wrapFee: 0, total
+  });
+  return o;
+}
+app.post('/api/admin/orders', (req, res) => {
+  try {
+    const o = manualOrder(req.body || {}, { id: uid(), kind: 'manual', createdAt: Date.now() });
+    o.number = nextNumber();
+    o.status = ['нова', 'потврдена', 'во изработка', 'готова'].includes(req.body.status) ? req.body.status : 'потврдена';
+    db.orders.push(o); save(); res.json(o);
+  } catch (e) { res.status(400).json({ error: e.message }); }
+});
+app.put('/api/admin/orders/:id/manual', (req, res) => {
+  const o = db.orders.find(x => x.id === req.params.id && x.kind === 'manual');
+  if (!o) return res.status(404).json({ error: 'Не постои.' });
+  try { manualOrder(req.body || {}, o); save(); res.json(o); } catch (e) { res.status(400).json({ error: e.message }); }
+});
 app.put('/api/admin/orders/:id', (req, res) => {
   const o = db.orders.find(x => x.id === req.params.id);
   if (!o) return res.status(404).json({ error: 'Не постои.' });

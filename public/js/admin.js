@@ -139,7 +139,7 @@
     for (const o of last) {
       const r = h(`<div class="order-head" style="padding:12px 0;border-bottom:1px solid var(--line);cursor:pointer">
         <div><b>#${o.number}</b> · ${esc(o.customer.name)} · <a href="tel:${esc(o.customer.phone)}">${esc(o.customer.phone)}</a></div>
-        <div class="actions"><span class="pill kind">${o.kind === 'custom' ? 'Сопствен дизајн' : 'Кошничка'}</span><span class="pill ${esc(o.status)}">${esc(o.status)}</span><b>${o.total != null ? money(o.total) : '—'}</b></div></div>`);
+        <div class="actions"><span class="pill kind">${esc(kindLabel(o))}</span><span class="pill ${esc(o.status)}">${esc(o.status)}</span><b>${o.total != null ? money(o.total) : '—'}</b></div></div>`);
       r.onclick = e => { if (e.target.tagName !== 'A') go('orders'); };
       rows.appendChild(r);
     }
@@ -165,6 +165,9 @@
     const sel = h(`<select><option value="">Сите статуси</option>${STATUSES.map(s => `<option>${s}</option>`).join('')}</select>`);
     sel.onchange = () => { filter = sel.value; draw(); };
     $('#viewActions').appendChild(sel);
+    const addBtn = h('<button class="btn btn-sm">+ Нова нарачка</button>');
+    addBtn.onclick = () => openManual(v, null, isoDay(new Date()));
+    $('#viewActions').appendChild(addBtn);
     const rows = h('<div class="rows"></div>');
     v.appendChild(rows);
     function draw() {
@@ -201,6 +204,9 @@
     head.querySelector('.today').onclick = () => { const n = new Date(); cal.month = new Date(n.getFullYear(), n.getMonth(), 1); cal.day = today; render(); };
     head.querySelector('.hc').onchange = e => { cal.hideCancelled = e.target.checked; render(); };
     v.appendChild(head);
+    const addBtn = h('<button class="btn btn-sm">+ Нова нарачка</button>');
+    addBtn.onclick = () => openManual(v, null, cal.day);
+    $('#viewActions').appendChild(addBtn);
 
     const grid = h(`<div class="cal-grid card">${['Пон', 'Вто', 'Сре', 'Чет', 'Пет', 'Саб', 'Нед'].map(d => `<div class="cal-dow">${d}</div>`).join('')}</div>`);
     const startPad = (m.getDay() + 6) % 7; // понеделник прв
@@ -222,7 +228,9 @@
 
     const sel = (byDay[cal.day] || []).sort((a, b) => a.number - b.number);
     const dayBox = h(`<div id="calDay" style="margin-top:22px"><h2 style="font-size:1.7rem;margin:0 0 4px;text-transform:capitalize">${esc(fmtDay(cal.day, true))}${cal.day === today ? ' · денес' : ''}</h2>
-      <p class="muted small" style="margin:0 0 14px">${sel.length ? `${sel.length} ${sel.length === 1 ? 'нарачка' : 'нарачки'} · ${sel.reduce((s, o) => s + (o.cookieCount || o.quantity || 0), 0)} колачиња` : 'Нема нарачки за овој ден.'}</p><div class="rows"></div></div>`);
+      <div class="order-head" style="margin:0 0 14px"><p class="muted small" style="margin:0">${sel.length ? `${sel.length} ${sel.length === 1 ? 'нарачка' : 'нарачки'} · ${sel.reduce((s, o) => s + (o.cookieCount || o.quantity || 0), 0)} колачиња` : 'Нема нарачки за овој ден.'}</p>
+        <button class="btn btn-sm btn-outline add-day">+ Додади нарачка за овој ден</button></div><div class="rows"></div></div>`);
+    dayBox.querySelector('.add-day').onclick = () => openManual(v, null, cal.day);
     sel.forEach(o => dayBox.querySelector('.rows').appendChild(orderCard(o)));
     v.appendChild(dayBox);
 
@@ -231,6 +239,100 @@
       noDate.forEach(o => nd.querySelector('.rows').appendChild(orderCard(o)));
       v.appendChild(nd);
     }
+  }
+
+  // ---------- Рачно внесена нарачка (Instagram, Facebook, телефон...) ----------
+  const SOURCES = ['Instagram', 'Facebook', 'Телефон', 'Лично', 'Друго'];
+  const kindLabel = o => o.kind === 'custom' ? 'Сопствен дизајн' : o.kind === 'manual' ? `Рачно · ${o.source || 'Друго'}` : 'Од страната';
+  // Отвора форма над листата; o = постоечка рачна нарачка (за измена) или ништо (нова)
+  function openManual(v, o, day) {
+    v.querySelector('.manual-form')?.remove();
+    const f = manualForm(o, day);
+    v.prepend(f); f.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    f.querySelector('[name=name]').focus({ preventScroll: true });
+  }
+  function manualForm(o, day) {
+    const isNew = !o;
+    const c = o?.customer || {};
+    const prods = [...D.products].sort((a, b) => (b.active - a.active) || a.name.localeCompare(b.name));
+    const el = h(`<form class="card row-card manual-form" style="border:2px solid var(--wine)">
+      <div class="order-head"><p class="panel-title" style="margin:0">${isNew ? 'Нова нарачка (од социјални мрежи, телефон...)' : `Измени нарачка #${o.number}`}</p>
+        <button type="button" class="btn btn-sm btn-ghost x">Затвори</button></div>
+      <div class="fields">
+        <label>Нарачано преку<select name="source">${SOURCES.map(s => `<option ${s === (o?.source || 'Instagram') ? 'selected' : ''}>${s}</option>`).join('')}</select></label>
+        <label>Потребно до *<input name="date" type="date" required value="${esc(c.date || day || '')}"></label>
+        ${isNew ? `<label>Статус<select name="status">${['потврдена', 'нова', 'во изработка', 'готова'].map(s => `<option>${s}</option>`).join('')}</select></label>` : ''}
+        <label>Име и презиме *<input name="name" required value="${esc(c.name || '')}" placeholder="на пр. Ана Петрова или @ana_ig"></label>
+        <label>Телефон<input name="phone" type="tel" value="${esc(c.phone || '')}"></label>
+        <label>Е-пошта <small>(за мејлови при промена на статус)</small><input name="email" type="email" value="${esc(c.email || '')}"></label>
+        <label>Преземање<select name="delivery"><option value="pickup">Лично подигање</option><option value="delivery" ${c.delivery === 'delivery' ? 'selected' : ''}>Достава</option></select></label>
+        <label class="dl">Адреса<input name="address" value="${esc(c.address || '')}"></label>
+        <label class="dl">Град<input name="city" value="${esc(c.city || 'Кочани')}"></label>
+        <label>Пакување<select name="packing"><option value="together">Заедно во кутија</option><option value="individual" ${o?.packing === 'individual' ? 'selected' : ''}>Секое посебно</option></select></label>
+      </div>
+      <div><p class="panel-title" style="margin:6px 0 10px">Колачиња</p><div class="m-lines" style="display:grid;gap:10px"></div>
+        <button type="button" class="btn btn-sm btn-outline add" style="margin-top:10px">+ Додади ставка</button></div>
+      <div class="fields">
+        <label>Вкупна цена (${esc(D.settings.currency)}) <small class="auto muted"></small><input name="total" type="number" min="0" placeholder="автоматски" value="${o && o.total !== o.lines.reduce((s, l) => s + l.sum, 0) ? esc(o.total) : ''}"></label>
+        <label class="wide">Забелешка <small>(дизајн, текст, договор...)</small><textarea name="note" rows="2">${esc(c.note || '')}</textarea></label>
+      </div>
+      <div class="actions" style="justify-content:flex-end"><button class="btn">${isNew ? 'Зачувај нарачка' : 'Зачувај промени'}</button></div>
+    </form>`);
+    const linesBox = el.querySelector('.m-lines');
+    const dl = () => el.querySelectorAll('.dl').forEach(x => x.style.display = el.delivery.value === 'delivery' ? '' : 'none');
+    el.delivery.onchange = dl; dl();
+    const recalc = () => {
+      let sum = 0;
+      linesBox.querySelectorAll('.m-line').forEach(r => {
+        const p = D.products.find(x => x.id === r.querySelector('.p').value);
+        const unit = p ? Number(p.price) || 0 : Number(r.querySelector('.u').value) || 0;
+        sum += unit * (Number(r.querySelector('.q').value) || 0);
+      });
+      el.querySelector('.auto').textContent = `· по ценовник: ${money(sum)}`;
+    };
+    function addLine(l = {}) {
+      const pid = l.productId ?? (l.type === 'other' ? '' : (D.products.find(x => x.name === l.name) || prods[0] || {}).id || '');
+      const r = h(`<div class="m-line actions" style="background:var(--cream);padding:10px;border-radius:10px">
+        <select class="p" style="min-width:170px">${prods.map(p => `<option value="${esc(p.id)}">${esc(p.name)} – ${money(p.price)}${p.active ? '' : ' (скриено)'}</option>`).join('')}<option value="">Друго (впиши)…</option></select>
+        <select class="d"></select>
+        <input class="n" placeholder="Што (на пр. колаче со лого)" style="width:200px" value="${esc(l.type === 'other' ? l.name : '')}">
+        <label class="toggle small u-w">Цена/парче <input class="u" type="number" min="0" style="width:90px" value="${esc(l.type === 'other' ? l.unit : '')}"></label>
+        <label class="toggle small">Количина <input class="q" type="number" min="1" style="width:80px" value="${esc(l.qty || 1)}"></label>
+        <button type="button" class="btn btn-sm btn-ghost danger rm">Тргни</button></div>`);
+      const ps = r.querySelector('.p'), ds = r.querySelector('.d');
+      ps.value = pid;
+      const sync = keep => {
+        const p = D.products.find(x => x.id === ps.value);
+        const ds_ = p?.designs || [];
+        ds.innerHTML = `<option value="">— дизајн —</option>` + ds_.map(d => `<option>${esc(d.name)}</option>`).join('');
+        ds.style.display = ds_.length ? '' : 'none';
+        if (keep) ds.value = l.design || '';
+        for (const x of [r.querySelector('.n'), r.querySelector('.u-w')]) x.style.setProperty('display', p ? 'none' : '', p ? 'important' : '');
+        recalc();
+      };
+      linesBox.appendChild(r);
+      ps.onchange = () => sync(false); sync(true);
+      r.querySelector('.q').oninput = r.querySelector('.u').oninput = recalc;
+      r.querySelector('.rm').onclick = () => { r.remove(); recalc(); };
+    }
+    (o?.lines?.length ? o.lines : [{}]).forEach(addLine);
+    el.querySelector('.add').onclick = () => addLine();
+    el.querySelector('.x').onclick = () => el.remove();
+    el.onsubmit = act(async e => {
+      e.preventDefault();
+      const body = Object.fromEntries(new FormData(el));
+      body.lines = [...linesBox.querySelectorAll('.m-line')].map(r => {
+        const pid = r.querySelector('.p').value;
+        return pid ? { productId: pid, design: r.querySelector('.d').value, qty: r.querySelector('.q').value }
+          : { name: r.querySelector('.n').value, unit: r.querySelector('.u').value, qty: r.querySelector('.q').value };
+      });
+      const saved = isNew ? await api('POST', '/api/admin/orders', body) : await api('PUT', `/api/admin/orders/${o.id}/manual`, body);
+      if (isNew) D.orders.push(saved); else Object.assign(o, saved);
+      toast(isNew ? `Нарачката #${saved.number} е додадена во календарот` : 'Нарачката е зачувана');
+      if (tab === 'calendar') { const [y, m] = saved.customer.date.split('-').map(Number); cal.month = new Date(y, m - 1, 1); cal.day = saved.customer.date; }
+      render();
+    });
+    return el;
   }
 
   // Картичка за една нарачка (се користи во Нарачки и Календар)
@@ -247,8 +349,8 @@
              <tr><td><b>Вкупно</b> <span class="muted small">(${o.cookieCount} колачиња)</span></td><td></td><td style="text-align:right"><b>${money(o.total)}</b></td></tr></table>`;
         const card = h(`<div class="card row-card">
           <div class="order-head">
-            <div class="actions"><span class="order-no">#${o.number}</span><span class="pill kind">${o.kind === 'custom' ? 'Сопствен дизајн' : 'Кошничка'}</span><span class="pill ${esc(o.status)}">${esc(o.status)}</span><span class="muted small">${date(o.createdAt)}</span></div>
-            <div class="actions">${c.email ? `<label class="toggle small" title="При промена на статусот купувачот добива мејл"><input type="checkbox" class="nt" checked> Мејл до купувачот</label>` : '<span class="muted small" title="Купувачот не оставил е-пошта">без е-пошта</span>'}<select class="st">${STATUSES.map(s => `<option ${s === o.status ? 'selected' : ''}>${s}</option>`).join('')}</select><button class="btn btn-sm btn-ghost del danger">Избриши</button></div>
+            <div class="actions"><span class="order-no">#${o.number}</span><span class="pill kind">${esc(kindLabel(o))}</span><span class="pill ${esc(o.status)}">${esc(o.status)}</span><span class="muted small">${date(o.createdAt)}</span></div>
+            <div class="actions">${o.kind === 'manual' ? '<button class="btn btn-sm btn-outline edit">Измени</button>' : ''}${c.email ? `<label class="toggle small" title="При промена на статусот купувачот добива мејл"><input type="checkbox" class="nt" checked> Мејл до купувачот</label>` : '<span class="muted small" title="Купувачот не оставил е-пошта">без е-пошта</span>'}<select class="st">${STATUSES.map(s => `<option ${s === o.status ? 'selected' : ''}>${s}</option>`).join('')}</select><button class="btn btn-sm btn-ghost del danger">Избриши</button></div>
           </div>
           ${o.mails?.length ? `<div class="muted small">✉️ Испратени мејлови до купувачот: ${o.mails.map(m => `<b>${esc(m.tag)}</b> (${date(m.at)})`).join(' · ')}</div>` : ''}
           <div class="info-cols">
@@ -273,6 +375,7 @@
           if (!confirm(`Да се избрише нарачка #${o.number}? Ова не може да се врати.`)) return;
           await api('DELETE', `/api/admin/orders/${o.id}`); D.orders = D.orders.filter(x => x !== o); render();
         });
+        card.querySelector('.edit')?.addEventListener('click', () => openManual($('#view'), o));
         card.querySelector('.save')?.addEventListener('click', act(async () => { Object.assign(o, await api('PUT', `/api/admin/orders/${o.id}`, { total: card.querySelector('.price').value })); toast('Цената е зачувана'); }));
         card.querySelectorAll('.order-imgs img').forEach(i => i.onclick = () => SM.lightbox(i.src));
         return card;

@@ -171,6 +171,17 @@ form.tried .check input:invalid + span { color: #c0392b; }
 .package.featured { border-color: var(--gold); box-shadow: 0 0 0 1px var(--gold), var(--shadow); }
 .package .tag { position: absolute; top: -12px; background: var(--gold); color: #fff; font-size: .7rem; font-weight: 800; letter-spacing: .14em; text-transform: uppercase; padding: 5px 12px; border-radius: 999px; }
 .package h3 { margin: 0; }
+.package .pk-img { display: block; width: 100%; padding: 0; border: 0; background: none; cursor: zoom-in; margin: -12px 0 12px; border-radius: 14px; overflow: hidden; }
+.package .pk-img img { display: block; width: 100%; aspect-ratio: 4 / 5; object-fit: cover; transition: transform .4s; }
+.package .pk-img:hover img { transform: scale(1.03); }
+.package .pk-body { display: flex; flex-direction: column; align-items: center; gap: 6px; width: 100%; }
+.package.has-img { grid-column: 1 / -1; padding-top: 26px; }
+@media (min-width: 760px) {
+  .package.has-img { flex-direction: row; gap: 40px; padding: 34px 44px; text-align: left; }
+  .package.has-img .pk-img { flex: 0 0 min(46%, 400px); margin: 0; }
+  .package.has-img .pk-body { flex: 1; align-items: center; text-align: center; }
+  .package.has-img .count { font-size: 5rem; }
+}
 .package .count { font-family: var(--serif); font-size: 4.2rem; font-weight: 600; color: var(--wine); line-height: 1; margin: 10px 0 0; }
 .package .count-label { font-size: .74rem; letter-spacing: .2em; text-transform: uppercase; color: var(--muted); font-weight: 700; }
 .package .desc { color: var(--muted); font-size: .9rem; margin: 12px 0 4px; }

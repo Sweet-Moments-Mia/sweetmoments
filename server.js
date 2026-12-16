@@ -167,6 +167,14 @@ async function loadDb() {
     }
     db.catalogVersion = 12;
   }
+  if (db.catalogVersion < 13) { // нов пакет: мал подарок – 8 колачиња во кесичка со машна
+    if (!db.packages.some(p => p.name.startsWith('Мал подарок'))) db.packages.push({
+      id: uid(), name: 'Мал подарок · кесичка', count: 8, price: 150, active: true, choose: false, tag: 'Ново',
+      image: '/images/r/podarok-kesicka.jpg',
+      description: '8 рачно украсени колачиња во кесичка со машна – дизајните ги бираме ние. Мал подарок, голема радост.'
+    });
+    db.catalogVersion = 13;
+  }
   save();
   await store.flush();
 }
@@ -835,15 +843,15 @@ app.delete('/api/admin/products/:id/designs/:did', (req, res) => {
 });
 
 // Пакети
-app.post('/api/admin/packages', (req, res) => {
+app.post('/api/admin/packages', upload.single('image'), (req, res) => {
   const b = req.body;
   const p = { id: uid(), name: str(b.name, 100), count: Math.max(1, Math.floor(num(b.count, 1))), price: num(b.price),
     description: str(b.description, 1000), active: b.active === undefined ? true : bool(b.active),
-    choose: b.choose === undefined ? false : bool(b.choose) };
+    choose: b.choose === undefined ? false : bool(b.choose), tag: str(b.tag, 30), image: fileUrl(req.file) };
   if (!p.name) return res.status(400).json({ error: 'Внесете име.' });
   db.packages.push(p); save(); res.json(p);
 });
-app.put('/api/admin/packages/:id', (req, res) => {
+app.put('/api/admin/packages/:id', upload.single('image'), (req, res) => {
   const p = db.packages.find(x => x.id === req.params.id);
   if (!p) return res.status(404).json({ error: 'Не постои.' });
   const b = req.body;
@@ -853,9 +861,13 @@ app.put('/api/admin/packages/:id', (req, res) => {
   if ('description' in b) p.description = str(b.description, 1000);
   if ('active' in b) p.active = bool(b.active);
   if ('choose' in b) p.choose = bool(b.choose);
+  if ('tag' in b) p.tag = str(b.tag, 30);
+  if (bool(b.removeImage)) { removeUpload(p.image); p.image = ''; }
+  if (req.file) { removeUpload(p.image); p.image = fileUrl(req.file); }
   save(); res.json(p);
 });
 app.delete('/api/admin/packages/:id', (req, res) => {
+  removeUpload((db.packages.find(x => x.id === req.params.id) || {}).image);
   db.packages = db.packages.filter(x => x.id !== req.params.id); save(); res.json({ ok: true });
 });
 

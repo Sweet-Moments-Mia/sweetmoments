@@ -45,20 +45,25 @@ const Shop = (() => {
 
   function renderPackages(container, d) {
     container.innerHTML = '';
-    const featuredIdx = d.packages.length > 2 ? 1 : -1;
-    d.packages.forEach((pk, i) => {
+    // пакетите со слика (на пр. „Мал подарок“) одат први, како широка картичка
+    const list = [...d.packages.filter(p => p.image), ...d.packages.filter(p => !p.image)];
+    const plain = list.filter(p => !p.image);
+    const featuredIdx = plain.length > 2 ? list.indexOf(plain[1]) : -1;
+    list.forEach((pk, i) => {
       const card = document.createElement('article');
-      card.className = 'card package' + (i === featuredIdx ? ' featured' : '');
+      card.className = 'card package' + (i === featuredIdx ? ' featured' : '') + (pk.image ? ' has-img' : '');
       card.innerHTML = `
-        ${i === featuredIdx ? '<span class="tag">Најбаран</span>' : ''}
-        <h3>${esc(pk.name)}</h3>
+        ${pk.tag ? `<span class="tag">${esc(pk.tag)}</span>` : i === featuredIdx ? '<span class="tag">Најбаран</span>' : ''}
+        ${pk.image ? `<button type="button" class="pk-img" aria-label="Зголеми ја сликата"><img src="${esc(pk.image)}" alt="${esc(pk.name)}" loading="lazy"></button>` : ''}
+        <div class="pk-body"><h3>${esc(pk.name)}</h3>
         <div class="count">${pk.count}</div>
         <div class="count-label">${pk.choose === false ? 'колачиња · мешан избор' : 'колачиња по избор'}</div>
         ${pk.description ? `<p class="desc">${esc(pk.description)}</p>` : ''}
         <div class="price">${money(pk.price)}</div>
         <div class="per">≈ ${money(Math.round(pk.price / pk.count))} по колаче</div>
-        <button class="btn ${i === featuredIdx ? '' : 'btn-outline'}">${pk.choose === false ? `${I.cart} Додади во кошничка` : 'Избери колачиња'}</button>`;
-      card.querySelector('button').onclick = () => {
+        <button class="btn ${i === featuredIdx ? '' : 'btn-outline'}">${pk.choose === false ? `${I.cart} Додади во кошничка` : 'Избери колачиња'}</button></div>`;
+      card.querySelector('.pk-img')?.addEventListener('click', () => SM.lightbox(pk.image));
+      card.querySelector('.btn').onclick = () => {
         if (pk.choose === false) { SM.addPackage(pk.id); SM.toast(`${pk.name} е додаден во кошничката`); }
         else openPicker(pk, d);
       };

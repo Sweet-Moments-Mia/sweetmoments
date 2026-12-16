@@ -455,25 +455,34 @@
   // ---------- Пакети ----------
   function packageForm(p) {
     const isNew = !p;
-    p = p || { name: '', count: 6, price: '', description: '', active: true, choose: false };
+    p = p || { name: '', count: 6, price: '', description: '', active: true, choose: false, image: '', tag: '' };
     const el = h(`<form class="card row-card">
       ${isNew ? '<p class="panel-title">Нов пакет</p>' : ''}
+      <div class="edit-grid">
+        <label class="thumb-pick">${p.image ? `<img class="thumb" src="${esc(p.image)}" alt="">` : `<div class="thumb">${I.upload}</div>`}
+          <input type="file" name="image" accept="image/*" class="hidden">${p.image ? 'Промени слика' : 'Додади слика'}</label>
       <div class="fields">
         <label>Име на пакет<input name="name" value="${esc(p.name)}" required></label>
         <label>Број на колачиња<input name="count" type="number" min="1" value="${esc(p.count)}" required></label>
         <label>Цена (${esc(D.settings.currency)})<input name="price" type="number" min="0" value="${esc(p.price)}" required></label>
+        <label>Ознака <small>(опционално)</small><input name="tag" value="${esc(p.tag || '')}" placeholder="на пр. Ново"></label>
         <label class="wide">Опис<input name="description" value="${esc(p.description)}"></label>
-      </div>
+        ${p.image ? '<label class="toggle small"><input type="checkbox" name="removeImage"> Тргни ја сликата</label>' : ''}
+      </div></div>
       <div class="order-head"><div class="actions"><label class="toggle"><input type="checkbox" name="active" ${p.active ? 'checked' : ''}> Видливо на страната</label>
         <label class="toggle"><input type="checkbox" name="choose" ${p.choose !== false ? 'checked' : ''}> Купувачот сам ги бира колачињата</label></div>
         <div class="actions">${isNew ? '' : '<button type="button" class="btn btn-sm btn-ghost del danger">Избриши</button>'}<button class="btn btn-sm">${isNew ? 'Додади пакет' : 'Зачувај'}</button></div></div>
     </form>`);
     el.onsubmit = act(async e => {
       e.preventDefault();
-      const body = Object.fromEntries(new FormData(el)); body.active = el.active.checked; body.choose = el.choose.checked;
-      if (isNew) await api('POST', '/api/admin/packages', body); else await api('PUT', `/api/admin/packages/${p.id}`, body);
+      const fd = new FormData(el);
+      fd.set('active', el.active.checked); fd.set('choose', el.choose.checked);
+      if (el.removeImage) fd.set('removeImage', el.removeImage.checked);
+      if (!el.image.files.length) fd.delete('image');
+      if (isNew) await api('POST', '/api/admin/packages', fd); else await api('PUT', `/api/admin/packages/${p.id}`, fd);
       toast('Зачувано'); await reload();
     });
+    el.image.onchange = () => { const f = el.image.files[0]; if (f) el.querySelector('.thumb').outerHTML = `<img class="thumb" src="${URL.createObjectURL(f)}">`; };
     el.querySelector('.del')?.addEventListener('click', act(async () => {
       if (!confirm(`Да се избрише „${p.name}“?`)) return;
       await api('DELETE', `/api/admin/packages/${p.id}`); await reload();

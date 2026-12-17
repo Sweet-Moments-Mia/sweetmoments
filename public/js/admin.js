@@ -281,19 +281,24 @@
     const linesBox = el.querySelector('.m-lines');
     const dl = () => el.querySelectorAll('.dl').forEach(x => x.style.display = el.delivery.value === 'delivery' ? '' : 'none');
     el.delivery.onchange = dl; dl();
+    // вредност во изборот: id на колаче, „pk:id“ за пакет, празно = друго
+    const pick = v => String(v).startsWith('pk:') ? D.packages.find(x => 'pk:' + x.id === v) : D.products.find(x => x.id === v);
     const recalc = () => {
       let sum = 0;
       linesBox.querySelectorAll('.m-line').forEach(r => {
-        const p = D.products.find(x => x.id === r.querySelector('.p').value);
+        const p = pick(r.querySelector('.p').value);
         const unit = p ? Number(p.price) || 0 : Number(r.querySelector('.u').value) || 0;
         sum += unit * (Number(r.querySelector('.q').value) || 0);
       });
       el.querySelector('.auto').textContent = `· по ценовник: ${money(sum)}`;
     };
     function addLine(l = {}) {
-      const pid = l.productId ?? (l.type === 'other' ? '' : (D.products.find(x => x.name === l.name) || prods[0] || {}).id || '');
+      const pid = l.type === 'package' ? ((x => x ? 'pk:' + x.id : '')(D.packages.find(x => x.name === l.name)))
+        : l.type === 'other' ? '' : (D.products.find(x => x.name === l.name) || prods[0] || {}).id || '';
       const r = h(`<div class="m-line actions" style="background:var(--cream);padding:10px;border-radius:10px">
-        <select class="p" style="min-width:170px">${prods.map(p => `<option value="${esc(p.id)}">${esc(p.name)} – ${money(p.price)}${p.active ? '' : ' (скриено)'}</option>`).join('')}<option value="">Друго (впиши)…</option></select>
+        <select class="p" style="min-width:170px"><optgroup label="Колачиња">${prods.map(p => `<option value="${esc(p.id)}">${esc(p.name)} – ${money(p.price)}${p.active ? '' : ' (скриено)'}</option>`).join('')}</optgroup>
+          ${D.packages.length ? `<optgroup label="Пакети">${D.packages.map(p => `<option value="pk:${esc(p.id)}">${esc(p.name)} – ${money(p.price)}${p.active ? '' : ' (скриено)'}</option>`).join('')}</optgroup>` : ''}
+          <option value="">Друго (впиши)…</option></select>
         <select class="d"></select>
         <input class="n" placeholder="Што (на пр. колаче со лого)" style="width:200px" value="${esc(l.type === 'other' ? l.name : '')}">
         <label class="toggle small u-w">Цена/парче <input class="u" type="number" min="0" style="width:90px" value="${esc(l.type === 'other' ? l.unit : '')}"></label>
@@ -302,7 +307,7 @@
       const ps = r.querySelector('.p'), ds = r.querySelector('.d');
       ps.value = pid;
       const sync = keep => {
-        const p = D.products.find(x => x.id === ps.value);
+        const p = pick(ps.value);
         const ds_ = p?.designs || [];
         ds.innerHTML = `<option value="">— дизајн —</option>` + ds_.map(d => `<option>${esc(d.name)}</option>`).join('');
         ds.style.display = ds_.length ? '' : 'none';
@@ -323,6 +328,7 @@
       const body = Object.fromEntries(new FormData(el));
       body.lines = [...linesBox.querySelectorAll('.m-line')].map(r => {
         const pid = r.querySelector('.p').value;
+        if (pid.startsWith('pk:')) return { packageId: pid.slice(3), qty: r.querySelector('.q').value };
         return pid ? { productId: pid, design: r.querySelector('.d').value, qty: r.querySelector('.q').value }
           : { name: r.querySelector('.n').value, unit: r.querySelector('.u').value, qty: r.querySelector('.q').value };
       });

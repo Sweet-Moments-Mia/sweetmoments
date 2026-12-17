@@ -931,8 +931,13 @@ function manualOrder(b, o) {
   for (const it of (Array.isArray(b.lines) ? b.lines : []).slice(0, 50)) {
     const qty = Math.min(5000, Math.floor(num(it.qty)));
     if (qty < 1) continue;
-    let line;
-    if (it.productId) {
+    let line, count = qty;
+    if (it.packageId) {
+      const pk = db.packages.find(x => x.id === it.packageId);
+      if (!pk) throw new Error('Невалиден пакет.');
+      line = { type: 'package', name: pk.name, qty, unit: num(pk.price), sum: num(pk.price) * qty, mixed: pk.choose === false };
+      count = pk.count * qty;
+    } else if (it.productId) {
       const p = db.products.find(x => x.id === it.productId);
       if (!p) throw new Error('Невалидно колаче.');
       const design = p.designs?.length ? ((p.designs.find(d => d.name === it.design) || {}).name || '') : '';
@@ -943,7 +948,7 @@ function manualOrder(b, o) {
       const unit = Math.max(0, num(it.unit));
       line = { type: 'other', name: lname, design: '', qty, unit, sum: unit * qty };
     }
-    lines.push(line); sum += line.sum; cookieCount += qty;
+    lines.push(line); sum += line.sum; cookieCount += count;
   }
   if (!lines.length) throw new Error('Додадете барем една ставка (колаче и количина).');
   const total = b.total === '' || b.total == null ? sum : Math.max(0, num(b.total));

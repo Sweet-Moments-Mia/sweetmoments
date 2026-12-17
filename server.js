@@ -175,6 +175,10 @@ async function loadDb() {
     });
     db.catalogVersion = 13;
   }
+  if (db.catalogVersion < 14) { // Google Search Console – верификација на сајтот
+    if (!db.settings.googleVerification) db.settings.googleVerification = '4S63L34V7M9cjC9c5Rv9muM_Fra-24L9SPSyFCT7Vec';
+    db.catalogVersion = 14;
+  }
   save();
   await store.flush();
 }

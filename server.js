@@ -413,6 +413,60 @@ app.get('/healthz', (req, res) => res.send('ok'));
 app.get('/uploads/:name', (req, res, next) => {
   Promise.resolve(store.serveFile(req.params.name, res, next)).catch(next);
 });
+// ---------- Google (SEO): robots.txt, sitemap.xml и податоци за бизнисот во секоја страна ----------
+const SEO_PAGES = [
+  ['/', 'index.html', 'daily', '1.0'], ['/shop.html', 'shop.html', 'daily', '0.9'], ['/custom.html', 'custom.html', 'monthly', '0.8'],
+  ['/gallery.html', 'gallery.html', 'weekly', '0.7'], ['/reviews.html', 'reviews.html', 'weekly', '0.6'],
+  ['/contact.html', 'contact.html', 'monthly', '0.6'], ['/privacy.html', 'privacy.html', 'yearly', '0.2'], ['/terms.html', 'terms.html', 'yearly', '0.2']
+];
+const baseUrl = req => (process.env.SITE_URL || siteUrl(req)).replace(/\/$/, '');
+app.get('/robots.txt', (req, res) => {
+  res.type('text/plain').send(`User-agent: *\nAllow: /\nDisallow: /admin\nDisallow: /api/\nDisallow: /cart\n\nSitemap: ${baseUrl(req)}/sitemap.xml\n`);
+});
+app.get('/sitemap.xml', (req, res) => {
+  const b = baseUrl(req);
+  res.type('application/xml').send(`<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${
+    SEO_PAGES.map(([u, , f, p]) => `  <url><loc>${b}${u}</loc><changefreq>${f}</changefreq><priority>${p}</priority></url>`).join('\n')}\n</urlset>\n`);
+});
+const htmlCache = {};
+function seoHead(req, file, html) {
+  const s = db.settings, b = baseUrl(req);
+  const page = SEO_PAGES.find(p => p[1] === file);
+  const title = (html.match(/<title>([^<]*)<\/title>/) || [])[1] || 'Sweet Moments';
+  const desc = (html.match(/<meta name="description" content="([^"]*)"/) || [])[1] || '';
+  const img = b + '/images/r/nase-01.jpg';
+  const tags = [];
+  if (!page) tags.push('<meta name="robots" content="noindex">');
+  else {
+    const url = b + page[0];
+    tags.push(`<link rel="canonical" href="${url}">`, '<meta property="og:type" content="website">', '<meta property="og:locale" content="mk_MK">',
+      '<meta property="og:site_name" content="Sweet Moments">', `<meta property="og:title" content="${title}">`,
+      `<meta property="og:description" content="${desc}">`, `<meta property="og:url" content="${url}">`, `<meta property="og:image" content="${img}">`,
+      '<meta name="twitter:card" content="summary_large_image">');
+  }
+  if (s.googleVerification) tags.push(`<meta name="google-site-verification" content="${escHtml(s.googleVerification)}">`);
+  if (file === 'index.html') {
+    const ld = {
+      '@context': 'https://schema.org', '@type': 'Bakery', name: 'Sweet Moments', url: b + '/',
+      description: 'Рачно декорирани колачиња за Нова година, Божиќ, родендени, свадби и прослави. Кочани, Македонија.',
+      image: img, logo: b + '/images/logo-square.png', priceRange: '30–420 ден', currenciesAccepted: 'MKD', paymentAccepted: 'Готовина',
+      address: { '@type': 'PostalAddress', addressLocality: 'Кочани', addressCountry: 'MK' },
+      areaServed: 'Кочани', telephone: s.phone ? '+389' + String(s.phone).replace(/\D/g, '').replace(/^0/, '') : undefined,
+      email: s.email || undefined, sameAs: [s.instagram, s.facebook].filter(Boolean)
+    };
+    tags.push(`<script type="application/ld+json">${JSON.stringify(ld).replace(/</g, '\\u003c')}</script>`);
+  }
+  return html.replace('</head>', tags.join('\n') + '\n</head>');
+}
+app.get(['/', '/:page'], (req, res, next) => {
+  let name = req.params.page || 'index.html';
+  if (!name.endsWith('.html')) name += '.html';
+  if (!/^[a-z-]+\.html$/.test(name)) return next();
+  const file = path.join(ROOT, 'public', name);
+  if (!(name in htmlCache)) htmlCache[name] = fs.existsSync(file) ? fs.readFileSync(file, 'utf8') : null;
+  if (htmlCache[name] == null) return next();
+  res.type('html').set('Cache-Control', 'no-cache').send(seoHead(req, name, htmlCache[name]));
+});
 app.use(express.static(path.join(ROOT, 'public'), { extensions: ['html'] }));
 
 // Јавни податоци
@@ -775,9 +829,11 @@ app.put('/api/admin/settings', upload.single('logo'), (req, res) => {
   const b = req.body || {};
   const s = db.settings;
   for (const k of ['brand', 'sloganMk', 'sloganEn', 'heroText', 'about', 'phone', 'email', 'address',
-    'instagram', 'facebook', 'deliveryInfo', 'announcement', 'currency', 'orderEmail', 'ingredients', 'priceNote']) {
+    'instagram', 'facebook', 'googleVerification', 'deliveryInfo', 'announcement', 'currency', 'orderEmail', 'ingredients', 'priceNote']) {
     if (k in b) s[k] = str(b[k], 3000);
   }
+  // ако е залепен целиот <meta ...> таг од Google, се зема само кодот
+  if ('googleVerification' in b) s.googleVerification = ((s.googleVerification.match(/content="([^"]+)"/) || [])[1] || s.googleVerification).trim().slice(0, 200);
   if ('individualWrapPrice' in b) s.individualWrapPrice = num(b.individualWrapPrice);
   if ('festive' in b) s.festive = bool(b.festive);
   if ('disc1Min' in b) {

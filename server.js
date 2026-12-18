@@ -597,8 +597,8 @@ function customerEmail(o, { title, text, extra = [], review = false }, base) {
     <div style="background:#fffcf9;border:1px solid #e8d8cc;border-radius:14px;padding:26px">
       <h1 style="font-family:Georgia,serif;color:#5e1420;font-size:24px;margin:0 0 12px">${escHtml(title)}</h1>
       <p style="margin:0 0 10px">Здраво ${escHtml(o.customer.name)},</p>
-      <p style="margin:0 0 10px;line-height:1.55">${escHtml(text)}</p>
-      ${extra.map(e => `<p style="margin:0 0 10px;line-height:1.55">${escHtml(e)}</p>`).join('')}
+      <p style="margin:0 0 10px;line-height:1.55;white-space:pre-line">${escHtml(text)}</p>
+      ${extra.map(e => `<p style="margin:0 0 10px;line-height:1.55;white-space:pre-line">${escHtml(e)}</p>`).join('')}
       <div style="background:#f6eae0;border-radius:10px;padding:14px 16px;margin:16px 0">
         <b>Нарачка #${o.number}</b>
         <ul style="padding-left:18px;margin:8px 0">${li}</ul>
@@ -1050,6 +1050,22 @@ app.put('/api/admin/orders/:id', (req, res) => {
     mailed = mailCustomer(o, STATUS_MAIL[o.status](o), siteUrl(req), o.status);
   }
   save(); res.json({ ...o, mailed });
+});
+// Одговор до купувачот (на пр. на прашање од забелешката) – мејл + запис во нарачката
+app.post('/api/admin/orders/:id/reply', async (req, res) => {
+  const o = db.orders.find(x => x.id === req.params.id);
+  if (!o) return res.status(404).json({ error: 'Не постои.' });
+  const text = str(req.body?.text, 3000);
+  if (!text) return res.status(400).json({ error: 'Напиши го одговорот.' });
+  if (!validMail(o.customer?.email)) return res.status(400).json({ error: 'Купувачот нема оставено е-пошта – јави му се на телефон.' });
+  if (!mailEnabled()) return res.status(400).json({ error: 'Испраќањето е-пошта не е активирано (недостасува BREVO_API_KEY во Render).' });
+  const extra = o.customer.note ? [`Ваша забелешка: „${o.customer.note}“`] : [];
+  const m = customerEmail(o, { title: 'Одговор на вашата нарачка', text, extra }, siteUrl(req));
+  try { await sendMail(o.customer.email, m.subject, m.text, m.html, db.settings.email || notifyTo()); }
+  catch (e) { console.error('Одговор не е испратен:', e.message); return res.status(502).json({ error: 'Мејлот не се испрати. Обиди се повторно.' }); }
+  (o.replies ||= []).push({ text, at: Date.now() });
+  (o.mails ||= []).push({ tag: 'одговор', at: Date.now() });
+  save(); res.json(o);
 });
 app.delete('/api/admin/orders/:id', (req, res) => {
   const o = db.orders.find(x => x.id === req.params.id);

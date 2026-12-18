@@ -367,6 +367,12 @@
           </div>
           ${body}
           ${c.note ? `<div class="notice">${I.info}<span style="white-space:pre-wrap">${esc(c.note)}</span></div>` : ''}
+          ${o.replies?.length ? `<div class="replies">${o.replies.map(r => `<div class="reply"><span class="muted small">Твој одговор · ${date(r.at)}</span><div style="white-space:pre-wrap">${esc(r.text)}</div></div>`).join('')}</div>` : ''}
+          <details class="reply-box"${c.note && !o.replies?.length ? ' open' : ''}>
+            <summary><b>${c.note ? 'Одговори на забелешката' : 'Пиши му на купувачот'}</b> <span class="muted small">${c.email ? `– оди по мејл на ${esc(c.email)}` : '– нема оставено е-пошта, јави се на телефон'}</span></summary>
+            ${c.email ? `<textarea class="rp" rows="3" maxlength="3000" placeholder="На пр. Да, може да го смениме натписот. Ве поздравуваме!"></textarea>
+            <div class="actions"><button type="button" class="btn btn-sm send">Испрати одговор</button></div>` : ''}
+          </details>
           ${o.kind === 'custom' ? `<div class="actions"><label class="toggle">Договорена цена <input class="price" type="number" min="0" style="width:140px" value="${o.total ?? ''}"></label><button class="btn btn-sm save">Зачувај цена</button></div>` : ''}
         </div>`);
         card.querySelector('.st').onchange = act(async e => {
@@ -383,6 +389,12 @@
         });
         card.querySelector('.edit')?.addEventListener('click', () => openManual($('#view'), o));
         card.querySelector('.save')?.addEventListener('click', act(async () => { Object.assign(o, await api('PUT', `/api/admin/orders/${o.id}`, { total: card.querySelector('.price').value })); toast('Цената е зачувана'); }));
+        card.querySelector('.send')?.addEventListener('click', act(async () => {
+          const text = card.querySelector('.rp').value.trim();
+          if (!text) { toast('Напиши го одговорот'); return; }
+          Object.assign(o, await api('POST', `/api/admin/orders/${o.id}/reply`, { text }));
+          toast(`Одговорот е испратен до ${c.email}`); render();
+        }));
         card.querySelectorAll('.order-imgs img').forEach(i => i.onclick = () => SM.lightbox(i.src));
         return card;
   }

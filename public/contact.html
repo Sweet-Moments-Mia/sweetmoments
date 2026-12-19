@@ -50,12 +50,14 @@ SM.ready.then(d => {
     s.address && `<li><span class="ico-wrap">${I.pin}</span><div><small>Локација</small>${e(s.address)}</div></li>`
   ].filter(Boolean).join('');
   document.getElementById('social').innerHTML = SM.socialButtons(s);
-  const q = (s.mapQuery || s.address || 'Кочани, Македонија').trim();
-  if (q !== '-') {
+  // „Текст на страната | пребарување во Google“ – пребарувањето е опционално
+  const [label, search] = (s.mapQuery || s.address || 'Кочани, Македонија').split('|').map(x => x.trim());
+  const q = search || label;
+  if (label !== '-') {
     const link = SM.safeUrl(s.mapsLink) || 'https://www.google.com/maps/search/?api=1&query=' + encodeURIComponent(q);
     const m = document.getElementById('map');
-    m.innerHTML = `<div class="card map-card"><iframe title="Мапа – ${e(q)}" loading="lazy" referrerpolicy="no-referrer-when-downgrade" src="https://www.google.com/maps?q=${encodeURIComponent(q)}&z=14&output=embed"></iframe>
-      <div class="map-bar"><span class="ico-wrap">${I.pin}</span><b>${e(q)}</b><a class="btn btn-sm" href="${e(link)}" target="_blank" rel="noopener">Отвори во Google Maps</a></div></div>`;
+    m.innerHTML = `<div class="card map-card"><iframe title="Мапа – ${e(label)}" loading="lazy" referrerpolicy="no-referrer-when-downgrade" src="https://www.google.com/maps?q=${encodeURIComponent(q)}&z=${/\d/.test(q) ? 16 : 14}&output=embed"></iframe>
+      <div class="map-bar"><span class="ico-wrap">${I.pin}</span><b>${e(label)}</b><a class="btn btn-sm" href="${e(link)}" target="_blank" rel="noopener">Отвори во Google Maps</a></div></div>`;
     m.hidden = false;
   }
 });

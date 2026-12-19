@@ -111,6 +111,8 @@
       <div class="card stat"><span class="ico-wrap">${I.money}</span><div><b>${money(revenue)}</b><span>Овој месец</span></div></div>
       <div class="card stat"><span class="ico-wrap">${I.star}</span><div><b>${D.reviews.filter(r => !r.approved).length}</b><span>Рецензии за одобрување</span></div></div>
     </div>`));
+    const chO = D.orders.filter(openChanges);
+    if (chO.length) { const n = h(`<div class="notice" style="margin-bottom:22px;cursor:pointer">${I.info}<span><b>${chO.length === 1 ? 'Едно барање' : chO.length + ' барања'} за промена од купувачи</b> (нарачка ${chO.map(o => '#' + o.number).join(', ')}). Кликни за да ги видиш во Нарачки.</span></div>`); n.onclick = () => go('orders'); v.appendChild(n); }
     if (!D.account.mailEnabled) v.appendChild(h(`<div class="notice" style="margin-bottom:22px">${I.info}<span>Известувањата по е-пошта за нови нарачки сè уште не се активирани. Видете <b>Мој профил</b> за упатство.</span></div>`));
     // Денес и утре – според датумот „потребно до“
     const t0 = new Date(), t1 = new Date(); t1.setDate(t1.getDate() + 1);
@@ -139,7 +141,7 @@
     for (const o of last) {
       const r = h(`<div class="order-head" style="padding:12px 0;border-bottom:1px solid var(--line);cursor:pointer">
         <div><b>#${o.number}</b> · ${esc(o.customer.name)} · <a href="tel:${esc(o.customer.phone)}">${esc(o.customer.phone)}</a></div>
-        <div class="actions"><span class="pill kind">${esc(kindLabel(o))}</span><span class="pill ${esc(o.status)}">${esc(o.status)}</span><b>${o.total != null ? money(o.total) : '—'}</b></div></div>`);
+        <div class="actions">${changePill(o)}<span class="pill kind">${esc(kindLabel(o))}</span><span class="pill ${esc(o.status)}">${esc(o.status)}</span><b>${o.total != null ? money(o.total) : '—'}</b></div></div>`);
       r.onclick = e => { if (e.target.tagName !== 'A') go('orders'); };
       rows.appendChild(r);
     }
@@ -243,6 +245,8 @@
 
   // ---------- Рачно внесена нарачка (Instagram, Facebook, телефон...) ----------
   const SOURCES = ['Instagram', 'Facebook', 'Телефон', 'Лично', 'Друго'];
+  const openChanges = o => (o.changes || []).filter(x => !x.done).length;
+  const changePill = o => openChanges(o) ? '<span class="pill change">⚠️ барање за промена</span>' : '';
   const kindLabel = o => o.kind === 'custom' ? 'Сопствен дизајн' : o.kind === 'manual' ? `Рачно · ${o.source || 'Друго'}` : 'Од страната';
   // Отвора форма над листата; o = постоечка рачна нарачка (за измена) или ништо (нова)
   function openManual(v, o, day) {
@@ -355,20 +359,22 @@
              <tr><td><b>Вкупно</b> <span class="muted small">(${o.cookieCount} колачиња)</span></td><td></td><td style="text-align:right"><b>${money(o.total)}</b></td></tr></table>`;
         const card = h(`<div class="card row-card">
           <div class="order-head">
-            <div class="actions"><span class="order-no">#${o.number}</span><span class="pill kind">${esc(kindLabel(o))}</span><span class="pill ${esc(o.status)}">${esc(o.status)}</span><span class="muted small">${date(o.createdAt)}</span></div>
+            <div class="actions"><span class="order-no">#${o.number}</span>${changePill(o)}<span class="pill kind">${esc(kindLabel(o))}</span><span class="pill ${esc(o.status)}">${esc(o.status)}</span><span class="muted small">${date(o.createdAt)}</span></div>
             <div class="actions">${o.kind === 'manual' ? '<button class="btn btn-sm btn-outline edit">Измени</button>' : ''}${c.email ? `<label class="toggle small" title="При промена на статусот купувачот добива мејл"><input type="checkbox" class="nt" checked> Мејл до купувачот</label>` : '<span class="muted small" title="Купувачот не оставил е-пошта">без е-пошта</span>'}<select class="st">${STATUSES.map(s => `<option ${s === o.status ? 'selected' : ''}>${s}</option>`).join('')}</select><button class="btn btn-sm btn-ghost del danger">Избриши</button></div>
           </div>
           ${o.mails?.length ? `<div class="muted small">✉️ Испратени мејлови до купувачот: ${o.mails.map(m => `<b>${esc(m.tag)}</b> (${date(m.at)})`).join(' · ')}</div>` : ''}
           <div class="info-cols">
             <div><small>Клиент</small><b>${esc(c.name)}</b><br><a href="tel:${esc(c.phone)}">${esc(c.phone)}</a>${c.email ? `<br><a href="mailto:${esc(c.email)}">${esc(c.email)}</a>` : ''}</div>
             <div><small>Преземање</small>${c.delivery === 'delivery' ? 'Достава' : 'Лично подигање'}${c.address ? `<br>${esc(c.address)}` : ''}${c.city ? `<br><b>${esc(c.city)}</b>` : ''}</div>
-            <div><small>Потребно до</small>${c.date ? `<b>${esc(fmtDay(c.date))}</b>` : '—'}</div>
+            <div><small>Потребно до</small>${c.date ? `<b>${esc(fmtDay(c.date))}</b>` : '—'}${o.kind !== 'manual' ? `<br><label class="small muted" style="cursor:pointer">Смени датум <input type="date" class="dt" value="${esc(c.date || '')}" style="padding:4px 6px;font-size:.85rem"></label>` : ''}</div>
             <div><small>Пакување</small>${o.packing === 'individual' ? 'Секое посебно' : 'Заедно во кутија'}</div>
           </div>
           ${body}
           ${c.note ? `<div class="notice">${I.info}<span style="white-space:pre-wrap">${esc(c.note)}</span></div>` : ''}
-          ${o.replies?.length ? `<div class="replies">${o.replies.map(r => `<div class="reply"><span class="muted small">Твој одговор · ${date(r.at)}</span><div style="white-space:pre-wrap">${esc(r.text)}</div></div>`).join('')}</div>` : ''}
-          <details class="reply-box"${c.note && !o.replies?.length ? ' open' : ''}>
+          ${o.changes?.length || o.replies?.length ? `<div class="replies">${[...(o.changes || []).map(x => ({ ...x, ch: true })), ...(o.replies || [])].sort((a, b) => a.at - b.at).map(r => r.ch
+            ? `<div class="reply change ${r.done ? 'done' : ''}"><div class="order-head"><span class="small"><b>${r.done ? '✓ Решено барање' : '⚠️ Барање за промена од купувачот'}</b> · <span class="muted">${date(r.at)}</span></span><button type="button" class="btn btn-sm btn-ghost chg" data-id="${esc(r.id)}" data-done="${r.done ? '' : '1'}">${r.done ? 'Врати како нерешено' : 'Означи решено'}</button></div><div style="white-space:pre-wrap">${esc(r.text)}</div></div>`
+            : `<div class="reply"><span class="muted small">Твој одговор · ${date(r.at)}</span><div style="white-space:pre-wrap">${esc(r.text)}</div></div>`).join('')}</div>` : ''}
+          <details class="reply-box"${(c.note && !o.replies?.length) || openChanges(o) ? ' open' : ''}>
             <summary><b>${c.note ? 'Одговори на забелешката' : 'Пиши му на купувачот'}</b> <span class="muted small">${c.email ? `– оди по мејл на ${esc(c.email)}` : '– нема оставено е-пошта, јави се на телефон'}</span></summary>
             ${c.email ? `<textarea class="rp" rows="3" maxlength="3000" placeholder="На пр. Да, може да го смениме натписот. Ве поздравуваме!"></textarea>
             <div class="actions"><button type="button" class="btn btn-sm send">Испрати одговор</button></div>` : ''}
@@ -389,6 +395,14 @@
         });
         card.querySelector('.edit')?.addEventListener('click', () => openManual($('#view'), o));
         card.querySelector('.save')?.addEventListener('click', act(async () => { Object.assign(o, await api('PUT', `/api/admin/orders/${o.id}`, { total: card.querySelector('.price').value })); toast('Цената е зачувана'); }));
+        card.querySelector('.dt')?.addEventListener('change', act(async e => {
+          const { mailed, ...rest } = await api('PUT', `/api/admin/orders/${o.id}`, { date: e.target.value });
+          Object.assign(o, rest); toast(`Датумот е сменет на ${fmtDay(o.customer.date) || '—'}`); render();
+        }));
+        card.querySelectorAll('.chg').forEach(b => b.onclick = act(async () => {
+          Object.assign(o, await api('PUT', `/api/admin/orders/${o.id}/changes/${b.dataset.id}`, { done: !!b.dataset.done }));
+          toast(b.dataset.done ? 'Барањето е означено како решено' : 'Барањето е вратено'); render();
+        }));
         card.querySelector('.send')?.addEventListener('click', act(async () => {
           const text = card.querySelector('.rp').value.trim();
           if (!text) { toast('Напиши го одговорот'); return; }

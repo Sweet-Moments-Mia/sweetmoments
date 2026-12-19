@@ -1,0 +1,128 @@
+<!doctype html>
+<html lang="mk">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Мојата нарачка – Sweet Moments</title>
+<meta name="description" content="Преглед на вашата нарачка и барање за промена – Sweet Moments, Кочани.">
+<meta name="referrer" content="no-referrer">
+<link rel="icon" href="/images/logo-square.png">
+<link rel="stylesheet" href="/css/style.css">
+<style>
+  .my-order { max-width: 760px; margin: 0 auto; display: grid; gap: 20px; }
+  .mo-head { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; }
+  .mo-status { background: var(--cream-2); border-radius: 999px; padding: 6px 14px; font-weight: 700; font-size: .9rem; }
+  .mo-steps { display: flex; gap: 6px; margin: 14px 0 4px; }
+  .mo-steps span { flex: 1; height: 6px; border-radius: 3px; background: var(--line); }
+  .mo-steps span.on { background: var(--wine, #8e1f2e); }
+  .mo-info { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 14px; margin: 16px 0; }
+  .mo-info small { display: block; color: var(--muted, #7d6a68); text-transform: uppercase; letter-spacing: .06em; font-size: .7rem; }
+  .mo-lines { width: 100%; border-collapse: collapse; }
+  .mo-lines td { padding: 9px 0; border-bottom: 1px solid var(--line); vertical-align: top; }
+  .mo-lines td:last-child { text-align: right; white-space: nowrap; }
+  .mo-msg { border-left: 3px solid var(--wine, #8e1f2e); background: var(--cream-2); border-radius: 0 10px 10px 0; padding: 10px 14px; margin-top: 10px; }
+  .mo-msg.me { border-left-color: var(--gold, #c9a36a); }
+  .mo-chips { display: flex; flex-wrap: wrap; gap: 8px; margin: 4px 0 12px; }
+  .mo-chips button { border: 1px solid var(--line); background: #fff; border-radius: 999px; padding: 8px 14px; cursor: pointer; font: inherit; font-size: .9rem; }
+  .mo-chips button:hover { border-color: var(--wine, #8e1f2e); }
+  .order-imgs { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 10px; }
+  .order-imgs img { width: 84px; height: 84px; object-fit: cover; border-radius: 10px; cursor: zoom-in; }
+</style>
+</head>
+<body>
+<div id="site-header"></div>
+<div class="page-head container"><span class="eyebrow">Мојата нарачка</span><h1>Преглед и промени</h1><p>Тука ја гледате вашата нарачка и можете да ни кажете ако сакате нешто да смените.</p></div>
+<section class="section" style="padding-top:44px">
+  <div class="container"><div class="my-order" id="root"><p class="muted" style="text-align:center">Се вчитува…</p></div></div>
+</section>
+<div id="site-footer"></div>
+<script src="/js/common.js"></script>
+<script>
+(async () => {
+  const d = await SM.ready;
+  const { esc, money, I } = SM;
+  const root = document.getElementById('root');
+  const key = new URLSearchParams(location.search).get('k') || '';
+  const STEPS = ['нова', 'потврдена', 'во изработка', 'готова', 'испорачана'];
+  const STATUS_TXT = { 'нова': 'Примена – ќе ве контактираме', 'потврдена': 'Потврдена', 'во изработка': 'Во изработка', 'готова': 'Готова', 'испорачана': 'Предадена', 'откажана': 'Откажана' };
+  const MONTHS = ['јануари', 'февруари', 'март', 'април', 'мај', 'јуни', 'јули', 'август', 'септември', 'октомври', 'ноември', 'декември'];
+  const fmtDay = s => { const [y, m, dd] = String(s || '').split('-').map(Number); return y ? `${dd} ${MONTHS[m - 1]} ${y}` : ''; };
+  const when = t => { const x = new Date(t), p = n => String(n).padStart(2, '0'); return `${x.getDate()} ${MONTHS[x.getMonth()]}, ${p(x.getHours())}:${p(x.getMinutes())}`; };
+  const phone = d.settings.phone;
+  const callTxt = phone ? ` или јавете ни се на <a href="tel:${esc(phone.replace(/\s/g, ''))}"><b>${esc(phone)}</b></a>` : '';
+
+  let o;
+  try { o = (await (await fetch('/api/order/' + encodeURIComponent(key))).json()).order; } catch {}
+  if (!o) {
+    root.innerHTML = `<div class="card card-pad" style="text-align:center"><h3>Нарачката не е пронајдена</h3><p class="muted">Отворете ја преку копчето „Види или промени ја нарачката“ во мејлот што ви го испративме${callTxt}.</p></div>`;
+    return;
+  }
+  render();
+
+  function render() {
+    const c = o.customer;
+    const step = STEPS.indexOf(o.status);
+    const body = o.kind === 'custom'
+      ? `<p style="margin:0 0 6px"><b>${esc(o.occasion || 'Сопствен дизајн')}</b> · <b>${o.quantity} колачиња</b></p>
+         <p style="margin:0;white-space:pre-wrap">${esc(o.design)}</p>
+         ${o.cookieText ? `<p style="margin:8px 0 0">Текст на колачињата: <b>${esc(o.cookieText)}</b></p>` : ''}
+         ${o.images?.length ? `<div class="order-imgs">${o.images.map(i => `<img src="${esc(i)}" alt="">`).join('')}</div>` : ''}
+         <p style="margin:12px 0 0">Цена: <b>${o.total != null ? money(o.total) : 'ќе ви ја кажеме наскоро'}</b></p>`
+      : `<table class="mo-lines">${(o.lines || []).map(l => `<tr><td>${esc(l.name)}${l.design ? ` – <b>${esc(l.design)}</b>` : ''}${l.cookies ? `<br><span class="muted small">${esc(l.cookies.join(', '))}</span>` : ''}${l.mixed ? '<br><span class="muted small">Мешан пакет – дизајните ги бираме ние</span>' : ''} <span class="muted">× ${l.qty}</span></td><td>${money(l.sum)}</td></tr>`).join('')}
+         ${o.discount ? `<tr><td>Попуст ${o.discountPct}%</td><td>−${money(o.discount)}</td></tr>` : ''}
+         ${o.wrapFee ? `<tr><td>Поединечно пакување</td><td>${money(o.wrapFee)}</td></tr>` : ''}
+         <tr><td><b>Вкупно</b></td><td><b>${money(o.total)}</b></td></tr></table>`;
+    const msgs = [...(o.changes || []).map(x => ({ ...x, me: true })), ...(o.replies || [])].sort((a, b) => a.at - b.at);
+    const open = (o.changes || []).filter(x => !x.done).length;
+    root.innerHTML = `
+      <div class="card card-pad">
+        <div class="mo-head"><h2 style="margin:0">Нарачка #${o.number}</h2><span class="mo-status">${esc(STATUS_TXT[o.status] || o.status)}</span></div>
+        ${step >= 0 ? `<div class="mo-steps">${STEPS.map((s, i) => `<span class="${i <= step ? 'on' : ''}" title="${esc(STATUS_TXT[s])}"></span>`).join('')}</div>` : ''}
+        <div class="mo-info">
+          <div><small>Име</small>${esc(c.name)}</div>
+          <div><small>Потребно до</small><b>${esc(fmtDay(c.date) || '—')}</b></div>
+          <div><small>Преземање</small>${c.delivery === 'delivery' ? `Достава${c.address ? `<br>${esc(c.address)}` : ''}${c.city ? `, ${esc(c.city)}` : ''}` : 'Лично подигање'}</div>
+          <div><small>Пакување</small>${o.packing === 'individual' ? 'Секое посебно' : 'Заедно во кутија'}</div>
+        </div>
+        ${body}
+        ${c.note ? `<div class="notice" style="margin-top:14px">${I.info}<span style="white-space:pre-wrap">Ваша забелешка: ${esc(c.note)}</span></div>` : ''}
+      </div>
+      ${msgs.length ? `<div class="card card-pad"><h3 style="margin:0">Пораки</h3>${msgs.map(m => `<div class="mo-msg ${m.me ? 'me' : ''}"><span class="muted small">${m.me ? 'Вие · барање за промена' : 'Sweet Moments'} · ${esc(when(m.at))}${m.me && m.done ? ' · ✓ решено' : ''}</span><div style="white-space:pre-wrap">${esc(m.text)}</div></div>`).join('')}</div>` : ''}
+      ${o.canChange ? `<form class="card card-pad form" id="chg">
+        <h3 style="margin:0">Сакате нешто да смените?</h3>
+        <p class="muted" style="margin:0">Изберете што сакате да смените или напишете со свои зборови. Ќе ви одговориме по мејл или телефон и ќе ја смениме нарачката.${o.status === 'готова' || o.status === 'во изработка' ? ' <b>Колачињата веќе се подготвуваат, па некои промени можеби нема да се можни.</b>' : ''}</p>
+        <div class="mo-chips">
+          <button type="button" data-t="Сакам друг датум: ">📅 Друг датум</button>
+          <button type="button" data-t="Сакам да додадам: ">➕ Додај колачиња</button>
+          <button type="button" data-t="Сакам да тргнам: ">➖ Тргни колачиња</button>
+          <button type="button" data-t="Сакам друг дизајн: ">🎨 Друг дизајн</button>
+          <button type="button" data-t="Сакам да ја сменам адресата / преземањето: ">📍 Адреса / преземање</button>
+          <button type="button" data-t="Сакам да ја откажам нарачката. Причина: ">✖ Откажи нарачка</button>
+        </div>
+        <label>Што сакате да смените? *<textarea name="text" required maxlength="2000" style="min-height:120px" placeholder="На пр. Сакам 6 Ѕвезди наместо 6 Елки"></textarea></label>
+        <button class="btn btn-block" id="send">Испрати барање</button>
+        ${open ? `<p class="muted small" style="margin:0">Имате ${open === 1 ? 'едно барање' : open + ' барања'} што чека одговор.</p>` : ''}
+      </form>` : `<div class="notice">${I.info}<span>Оваа нарачка е ${esc(o.status)} и повеќе не може да се менува. За прашања пишете ни${callTxt}.</span></div>`}
+      <p class="muted small" style="text-align:center">Овој линк е само за вас – не го споделувајте. Повторно можете да го отворите од мејлот.</p>`;
+    root.querySelectorAll('.order-imgs img').forEach(i => i.onclick = () => SM.lightbox(i.src));
+    const f = document.getElementById('chg');
+    if (!f) return;
+    const ta = f.querySelector('textarea');
+    f.querySelectorAll('.mo-chips button').forEach(b => b.onclick = () => {
+      ta.value = (ta.value.trim() ? ta.value.trim() + '\n' : '') + b.dataset.t; ta.focus(); ta.setSelectionRange(ta.value.length, ta.value.length);
+    });
+    f.onsubmit = async ev => {
+      ev.preventDefault();
+      const text = ta.value.trim();
+      if (!text) { SM.toast('Напишете што сакате да смените.', true); ta.focus(); return; }
+      const btn = document.getElementById('send'); btn.disabled = true;
+      try {
+        o = (await SM.postJSON(`/api/order/${encodeURIComponent(key)}/change`, { text })).order;
+        render(); SM.toast('Барањето е испратено! Ќе ви одговориме наскоро.');
+      } catch (err) { SM.toast(err.message, true); btn.disabled = false; }
+    };
+  }
+})();
+</script>
+</body>
+</html>

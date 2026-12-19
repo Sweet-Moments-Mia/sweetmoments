@@ -179,6 +179,10 @@ async function loadDb() {
     if (!db.settings.googleVerification) db.settings.googleVerification = '4S63L34V7M9cjC9c5Rv9muM_Fra-24L9SPSyFCT7Vec';
     db.catalogVersion = 14;
   }
+  if (db.catalogVersion < 15) { // таен линк за секоја нарачка (купувачот ја гледа и бара промени)
+    for (const o of db.orders) o.token ||= newToken();
+    db.catalogVersion = 15;
+  }
   save();
   await store.flush();
 }
@@ -336,6 +340,7 @@ function applyDesignsV6() {
   db.catalogVersion = 6;
   console.log('Нови дизајни и слики (верзија 6).');
 }
+const newToken = () => crypto.randomBytes(16).toString('hex');
 function nextNumber() { db.orderSeq = (db.orderSeq || 1000) + 1; return db.orderSeq; }
 function save() { return store.save(db); }
 
@@ -425,7 +430,7 @@ const SEO_PAGES = [
 ];
 const baseUrl = req => (process.env.SITE_URL || siteUrl(req)).replace(/\/$/, '');
 app.get('/robots.txt', (req, res) => {
-  res.type('text/plain').send(`User-agent: *\nAllow: /\nDisallow: /admin\nDisallow: /api/\nDisallow: /cart\n\nSitemap: ${baseUrl(req)}/sitemap.xml\n`);
+  res.type('text/plain').send(`User-agent: *\nAllow: /\nDisallow: /admin\nDisallow: /api/\nDisallow: /cart\nDisallow: /order\n\nSitemap: ${baseUrl(req)}/sitemap.xml\n`);
 });
 app.get('/sitemap.xml', (req, res) => {
   const b = baseUrl(req);
@@ -587,8 +592,9 @@ function customerEmail(o, { title, text, extra = [], review = false }, base) {
   const summary = orderSummary(o);
   const pickup = o.customer.delivery === 'delivery' ? `Достава${o.customer.address ? ': ' + fullAddress(o.customer) : ''}` : 'Лично подигање';
   const when = fmtDay(o.customer.date);
+  const link = canChange(o) ? orderLink(o, base) : '';
   const plain = [`Здраво ${o.customer.name},`, '', text, ...extra, '', `Нарачка #${o.number}`, ...summary.map(r => '• ' + r),
-    `Преземање: ${pickup}`, when && `Потребно до: ${when}`, '', ...contact, '', 'Секој момент заслужува нешто слатко,', 'Sweet Moments']
+    `Преземање: ${pickup}`, when && `Потребно до: ${when}`, link && `\nСакате нешто да смените? ${link}`, '', ...contact, '', 'Секој момент заслужува нешто слатко,', 'Sweet Moments']
     .filter(x => x !== undefined && x !== false && x !== null).join('\n');
   const li = summary.map(r => `<li style="margin:3px 0">${escHtml(r)}</li>`).join('');
   const html = `<!doctype html><html><body style="margin:0;background:#f6eae0;font-family:Arial,Helvetica,sans-serif;color:#2e2023">
@@ -604,6 +610,7 @@ function customerEmail(o, { title, text, extra = [], review = false }, base) {
         <ul style="padding-left:18px;margin:8px 0">${li}</ul>
         <div style="font-size:14px;color:#7d6a68">Преземање: ${escHtml(pickup)}${when ? `<br>Потребно до: ${escHtml(when)}` : ''}</div>
       </div>
+      ${link ? `<p style="text-align:center;margin:18px 0"><a href="${escHtml(link)}" style="background:#fff;color:#8e1f2e;border:2px solid #8e1f2e;text-decoration:none;padding:10px 20px;border-radius:10px;font-weight:bold">Види или промени ја нарачката</a></p>` : ''}
       ${review && base ? `<p style="text-align:center;margin:18px 0"><a href="${escHtml(base)}/reviews.html" style="background:#8e1f2e;color:#fff;text-decoration:none;padding:12px 22px;border-radius:10px;font-weight:bold">Остави рецензија</a></p>` : ''}
       <p style="margin:14px 0 0;font-size:14px;color:#7d6a68">${contact.map(escHtml).join('<br>')}</p>
     </div>
@@ -611,6 +618,10 @@ function customerEmail(o, { title, text, extra = [], review = false }, base) {
   </div></body></html>`;
   return { subject: `${title} – #${o.number} · Sweet Moments`, text: plain, html };
 }
+
+// Таен линк до страната „Мојата нарачка“ (без најава – линкот е клучот)
+const canChange = o => !['испорачана', 'откажана'].includes(o.status);
+const orderLink = (o, base) => (base && o.token ? `${base.replace(/\/$/, '')}/order?k=${o.token}` : '');
 
 // Праќа мејл до купувачот (ако оставил е-пошта) и бележи во нарачката
 function mailCustomer(o, content, base, tag) {
@@ -686,7 +697,7 @@ app.post('/api/orders', rateLimit(10, 60 * 60 * 1000), (req, res) => {
     const discount = Math.round(pickedSubtotal * discountPct / 100);
     const wrapFee = packing === 'individual' ? cookieCount * num(db.settings.individualWrapPrice) : 0;
     const order = {
-      id: uid(), number: nextNumber(), kind: 'cart', status: 'нова',
+      id: uid(), number: nextNumber(), token: newToken(), kind: 'cart', status: 'нова',
       createdAt: Date.now(), customer, packing, lines, cookieCount, discountPct, discount, wrapFee, total: total - discount + wrapFee
     };
     db.orders.push(order); save();
@@ -702,7 +713,7 @@ app.post('/api/orders', rateLimit(10, 60 * 60 * 1000), (req, res) => {
       text: 'Ви благодариме! Вашата нарачка е примена. Наскоро ќе ве контактираме по телефон за да ја потврдиме и да се договориме за преземањето.',
       extra: ['Плаќањето е при преземање.' + (customer.delivery === 'delivery' ? ' Испораката се наплаќа посебно – цената ја договараме по телефон.' : '')]
     }, siteUrl(req), 'примена');
-    res.json({ ok: true, number: order.number, total: order.total, mailed });
+    res.json({ ok: true, number: order.number, total: order.total, mailed, link: orderLink(order, siteUrl(req)) });
   } catch (e) { res.status(400).json({ error: e.message }); }
 });
 
@@ -714,7 +725,7 @@ app.post('/api/custom-orders', rateLimit(10, 60 * 60 * 1000), upload.array('imag
     const quantity = Math.floor(num(b.quantity));
     if (quantity < 1) throw new Error('Внесете количина.');
     const order = {
-      id: uid(), number: nextNumber(), kind: 'custom', status: 'нова', createdAt: Date.now(),
+      id: uid(), number: nextNumber(), token: newToken(), kind: 'custom', status: 'нова', createdAt: Date.now(),
       customer, quantity, occasion: str(b.occasion, 60), design: str(b.design, 3000),
       cookieText: str(b.cookieText, 300), packing: b.packing === 'individual' ? 'individual' : 'together',
       images: (req.files || []).map(fileUrl), total: null
@@ -732,11 +743,42 @@ app.post('/api/custom-orders', rateLimit(10, 60 * 60 * 1000), upload.array('imag
       text: 'Ви благодариме за барањето за колачиња по ваш дизајн! Во најкраток можен рок ќе ви пишеме или ќе ве повикаме со понуда и цена.',
       extra: ['Со изработката почнуваме откако заедно ќе ги потврдиме деталите и цената.']
     }, siteUrl(req), 'примено барање');
-    res.json({ ok: true, number: order.number, mailed });
+    res.json({ ok: true, number: order.number, mailed, link: orderLink(order, siteUrl(req)) });
   } catch (e) {
     (req.files || []).forEach(f => removeUpload(fileUrl(f)));
     res.status(400).json({ error: e.message });
   }
+});
+
+// „Мојата нарачка“ – купувачот ја гледа нарачката преку тајниот линк и бара промена
+const byToken = k => (/^[a-f0-9]{32}$/.test(String(k || '')) ? db.orders.find(o => o.token === k) : null);
+function publicOrder(o) {
+  const c = o.customer;
+  return {
+    number: o.number, kind: o.kind, status: o.status, createdAt: o.createdAt, canChange: canChange(o),
+    customer: { name: c.name, phone: c.phone, email: c.email, delivery: c.delivery, address: c.address, city: c.city, date: c.date, note: c.note },
+    packing: o.packing, lines: o.lines, cookieCount: o.cookieCount, discount: o.discount, discountPct: o.discountPct, wrapFee: o.wrapFee, total: o.total,
+    occasion: o.occasion, quantity: o.quantity, design: o.design, cookieText: o.cookieText, images: o.images,
+    replies: o.replies || [], changes: (o.changes || []).map(({ text, at, done }) => ({ text, at, done }))
+  };
+}
+app.get('/api/order/:k', (req, res) => {
+  const o = byToken(req.params.k);
+  if (!o) return res.status(404).json({ error: 'Нарачката не е пронајдена. Проверете го линкот од мејлот.' });
+  res.json({ order: publicOrder(o), settings: { phone: db.settings.phone, currency: db.settings.currency, instagram: db.settings.instagram, facebook: db.settings.facebook } });
+});
+app.post('/api/order/:k/change', rateLimit(10, 60 * 60 * 1000), (req, res) => {
+  const o = byToken(req.params.k);
+  if (!o) return res.status(404).json({ error: 'Нарачката не е пронајдена.' });
+  if (!canChange(o)) return res.status(400).json({ error: `Нарачката е ${o.status} и повеќе не може да се менува. Јавете ни се ако ви треба нешто.` });
+  const text = str(req.body?.text, 2000);
+  if (!text) return res.status(400).json({ error: 'Напишете што сакате да смените.' });
+  if ((o.changes || []).filter(x => !x.done).length >= 5) return res.status(400).json({ error: 'Веќе имате неколку барања што чекаат. Ќе ви одговориме наскоро.' });
+  (o.changes ||= []).push({ id: uid(), text, at: Date.now(), done: false });
+  save();
+  notify(`Барање за промена – нарачка #${o.number}`, [`БАРАЊЕ ЗА ПРОМЕНА #${o.number}`, '', `Од: ${o.customer.name} (${o.customer.phone})`,
+    o.customer.date && `Потребно до: ${o.customer.date}`, `Статус: ${o.status}`, '', text]);
+  res.json({ ok: true, order: publicOrder(o) });
 });
 
 // Рецензии (се објавуваат по одобрување од админ)
@@ -1027,7 +1069,7 @@ function manualOrder(b, o) {
 app.post('/api/admin/orders', (req, res) => {
   try {
     const o = manualOrder(req.body || {}, { id: uid(), kind: 'manual', createdAt: Date.now() });
-    o.number = nextNumber();
+    o.number = nextNumber(); o.token = newToken();
     o.status = ['нова', 'потврдена', 'во изработка', 'готова'].includes(req.body.status) ? req.body.status : 'потврдена';
     db.orders.push(o); save(); res.json(o);
   } catch (e) { res.status(400).json({ error: e.message }); }
@@ -1044,6 +1086,11 @@ app.put('/api/admin/orders/:id', (req, res) => {
   if ('status' in req.body) o.status = str(req.body.status, 30);
   if ('total' in req.body) o.total = req.body.total === '' ? null : num(req.body.total);
   if ('adminNote' in req.body) o.adminNote = str(req.body.adminNote, 2000);
+  if ('date' in req.body) {
+    const d = str(req.body.date, 10);
+    if (d && !/^\d{4}-\d{2}-\d{2}$/.test(d)) return res.status(400).json({ error: 'Невалиден датум.' });
+    o.customer.date = d;
+  }
   // Мејл до купувачот при промена на статус (ако е штиклирано во админ)
   let mailed = false;
   if (o.status !== before && req.body.notify !== false && STATUS_MAIL[o.status]) {
@@ -1066,6 +1113,13 @@ app.post('/api/admin/orders/:id/reply', async (req, res) => {
   (o.replies ||= []).push({ text, at: Date.now() });
   (o.mails ||= []).push({ tag: 'одговор', at: Date.now() });
   save(); res.json(o);
+});
+// Барање за промена од купувачот → означи решено / врати
+app.put('/api/admin/orders/:id/changes/:cid', (req, res) => {
+  const o = db.orders.find(x => x.id === req.params.id);
+  const ch = o?.changes?.find(x => x.id === req.params.cid);
+  if (!ch) return res.status(404).json({ error: 'Не постои.' });
+  ch.done = bool(req.body?.done); save(); res.json(o);
 });
 app.delete('/api/admin/orders/:id', (req, res) => {
   const o = db.orders.find(x => x.id === req.params.id);

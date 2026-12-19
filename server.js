@@ -430,7 +430,7 @@ const SEO_PAGES = [
 ];
 const baseUrl = req => (process.env.SITE_URL || siteUrl(req)).replace(/\/$/, '');
 app.get('/robots.txt', (req, res) => {
-  res.type('text/plain').send(`User-agent: *\nAllow: /\nDisallow: /admin\nDisallow: /api/\nDisallow: /cart\nDisallow: /order\n\nSitemap: ${baseUrl(req)}/sitemap.xml\n`);
+  res.type('text/plain').send(`User-agent: *\nAllow: /\nDisallow: /admin\nDisallow: /api/\nDisallow: /cart\nDisallow: /order\nDisallow: /my-orders\n\nSitemap: ${baseUrl(req)}/sitemap.xml\n`);
 });
 app.get('/sitemap.xml', (req, res) => {
   const b = baseUrl(req);
@@ -755,11 +755,11 @@ const byToken = k => (/^[a-f0-9]{32}$/.test(String(k || '')) ? db.orders.find(o 
 function publicOrder(o) {
   const c = o.customer;
   return {
-    number: o.number, kind: o.kind, status: o.status, createdAt: o.createdAt, canChange: canChange(o),
+    number: o.number, kind: o.kind, status: o.status, createdAt: o.createdAt, canChange: canChange(o), canEdit: SELF_EDIT(o),
     customer: { name: c.name, phone: c.phone, email: c.email, delivery: c.delivery, address: c.address, city: c.city, date: c.date, note: c.note },
     packing: o.packing, lines: o.lines, cookieCount: o.cookieCount, discount: o.discount, discountPct: o.discountPct, wrapFee: o.wrapFee, total: o.total,
     occasion: o.occasion, quantity: o.quantity, design: o.design, cookieText: o.cookieText, images: o.images,
-    replies: o.replies || [], changes: (o.changes || []).map(({ text, at, done }) => ({ text, at, done }))
+    replies: o.replies || [], changes: (o.changes || []).map(({ text, at, done, self }) => ({ text, at, done, self: !!self }))
   };
 }
 app.get('/api/order/:k', (req, res) => {
@@ -779,6 +779,90 @@ app.post('/api/order/:k/change', rateLimit(10, 60 * 60 * 1000), (req, res) => {
   notify(`Барање за промена – нарачка #${o.number}`, [`БАРАЊЕ ЗА ПРОМЕНА #${o.number}`, '', `Од: ${o.customer.name} (${o.customer.phone})`,
     o.customer.date && `Потребно до: ${o.customer.date}`, `Статус: ${o.status}`, '', text]);
   res.json({ ok: true, order: publicOrder(o) });
+});
+
+// Купувачот сам менува додека нарачката е „нова“ (уште не е потврдена)
+const SELF_EDIT = o => o.status === 'нова';
+app.put('/api/order/:k', rateLimit(20, 60 * 60 * 1000), (req, res) => {
+  const o = byToken(req.params.k);
+  if (!o) return res.status(404).json({ error: 'Нарачката не е пронајдена.' });
+  if (!SELF_EDIT(o)) return res.status(400).json({ error: canChange(o) ? 'Нарачката е веќе потврдена – испратете ни барање за промена.' : `Нарачката е ${o.status} и не може да се менува.` });
+  const b = req.body || {}, c = o.customer, before = { ...c };
+  const date = str(b.date, 10);
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) return res.status(400).json({ error: 'Изберете датум.' });
+  const today = new Date(Date.now() + 2 * 3600e3).toISOString().slice(0, 10); // време во Македонија (приближно)
+  if (date < today && date !== c.date) return res.status(400).json({ error: 'Датумот не може да биде во минатото.' });
+  const delivery = b.delivery === 'delivery' ? 'delivery' : 'pickup';
+  const address = delivery === 'delivery' ? str(b.address, 300) : '', city = delivery === 'delivery' ? str(b.city, 80) : '';
+  if (delivery === 'delivery' && !address) return res.status(400).json({ error: 'Внесете адреса за достава.' });
+  if (delivery === 'delivery' && !city) return res.status(400).json({ error: 'Внесете град за достава.' });
+  Object.assign(c, { date, delivery, address, city, note: str(b.note, 2000) });
+  const diff = [
+    before.date !== c.date && `Датум: ${fmtDay(before.date) || '—'} → ${fmtDay(c.date)}`,
+    (before.delivery !== c.delivery || before.address !== c.address || before.city !== c.city) &&
+      `Преземање: ${before.delivery === 'delivery' ? 'Достава ' + fullAddress(before) : 'Лично подигање'} → ${c.delivery === 'delivery' ? 'Достава ' + fullAddress(c) : 'Лично подигање'}`,
+    before.note !== c.note && `Забелешка: „${c.note || '(празно)'}“`
+  ].filter(Boolean);
+  if (!diff.length) return res.json({ ok: true, order: publicOrder(o) });
+  (o.changes ||= []).push({ id: uid(), text: 'Купувачот сам смени:\n' + diff.join('\n'), at: Date.now(), done: true, self: true });
+  save();
+  notify(`Купувачот ја смени нарачката #${o.number}`, [`ПРОМЕНА ОД КУПУВАЧОТ #${o.number}`, `Од: ${c.name} (${c.phone})`, '', ...diff]);
+  res.json({ ok: true, order: publicOrder(o) });
+});
+app.post('/api/order/:k/cancel', rateLimit(10, 60 * 60 * 1000), (req, res) => {
+  const o = byToken(req.params.k);
+  if (!o) return res.status(404).json({ error: 'Нарачката не е пронајдена.' });
+  if (!SELF_EDIT(o)) return res.status(400).json({ error: canChange(o) ? 'Нарачката е веќе потврдена – за откажување јавете ни се или испратете барање.' : `Нарачката е ${o.status}.` });
+  const why = str(req.body?.reason, 500);
+  o.status = 'откажана';
+  (o.changes ||= []).push({ id: uid(), text: 'Купувачот сам ја откажа нарачката.' + (why ? `\nПричина: ${why}` : ''), at: Date.now(), done: true, self: true });
+  save();
+  notify(`Откажана нарачка #${o.number}`, [`КУПУВАЧОТ ЈА ОТКАЖА НАРАЧКАТА #${o.number}`, `Од: ${o.customer.name} (${o.customer.phone})`, why && `Причина: ${why}`]);
+  res.json({ ok: true, order: publicOrder(o) });
+});
+
+// „Мои нарачки“ – најава без лозинка: линк на е-пошта (важи 1 час)
+const myKey = () => (process.env.SESSION_SECRET || '') + '|my-orders|' + db.admin.salt;
+const myToken = (email, exp) => `${Buffer.from(email).toString('base64url')}.${exp}.${crypto.createHmac('sha256', myKey()).update(email + '|' + exp).digest('hex').slice(0, 40)}`;
+function readMyToken(t) {
+  const [e, exp, sig] = String(t || '').split('.');
+  if (!e || !exp || !sig || Number(exp) < Date.now()) return null;
+  const email = Buffer.from(e, 'base64url').toString();
+  const good = myToken(email, exp).split('.')[2];
+  return good.length === sig.length && crypto.timingSafeEqual(Buffer.from(good), Buffer.from(sig)) ? email : null;
+}
+const ordersOf = email => db.orders.filter(o => String(o.customer?.email || '').toLowerCase() === email).sort((a, b) => b.createdAt - a.createdAt);
+const listItem = o => ({ k: o.token, number: o.number, status: o.status, kind: o.kind, createdAt: o.createdAt, date: o.customer.date, total: o.total, cookieCount: o.cookieCount ?? o.quantity,
+  openChanges: (o.changes || []).filter(x => !x.done).length, replies: (o.replies || []).length });
+app.post('/api/my-orders/link', rateLimit(5, 60 * 60 * 1000), async (req, res) => {
+  const email = str(req.body?.email, 120).toLowerCase();
+  if (!validMail(email)) return res.status(400).json({ error: 'Внесете валидна е-пошта.' });
+  if (!mailEnabled()) return res.status(400).json({ error: 'Моментално не можеме да испраќаме мејлови. Јавете ни се.' });
+  const list = ordersOf(email);
+  if (list.length) { // одговорот е ист и кога нема нарачки – да не се открива кој нарачувал
+    const link = `${baseUrl(req)}/my-orders?t=${myToken(email, Date.now() + 3600e3)}`;
+    const s = db.settings;
+    const html = `<!doctype html><html><body style="margin:0;background:#f6eae0;font-family:Arial,Helvetica,sans-serif;color:#2e2023"><div style="max-width:520px;margin:0 auto;padding:24px 16px">
+      <div style="text-align:center;padding:10px 0 18px"><span style="font-family:Georgia,serif;font-size:34px;color:#8e1f2e;font-style:italic">Sweet</span><br><span style="font-family:Georgia,serif;letter-spacing:6px;color:#8e1f2e;font-size:13px">moments</span></div>
+      <div style="background:#fffcf9;border:1px solid #e8d8cc;border-radius:14px;padding:26px;text-align:center">
+        <h1 style="font-family:Georgia,serif;color:#5e1420;font-size:24px;margin:0 0 12px">Вашите нарачки</h1>
+        <p style="margin:0 0 18px;line-height:1.55">Кликнете на копчето за да ги видите вашите нарачки (${list.length}). Линкот важи 1 час.</p>
+        <p style="margin:0 0 18px"><a href="${escHtml(link)}" style="background:#8e1f2e;color:#fff;text-decoration:none;padding:12px 22px;border-radius:10px;font-weight:bold">Мои нарачки</a></p>
+        <p style="margin:0;font-size:13px;color:#7d6a68">Ако не го побаравте ова, само игнорирајте го мејлот.</p>
+      </div></div></body></html>`;
+    try { await sendMail(email, 'Вашите нарачки – Sweet Moments', `Вашите нарачки (${list.length}): ${link}\nЛинкот важи 1 час.\n\nАко не го побаравте ова, игнорирајте го мејлот.\n\nSweet Moments`, html, s.email || notifyTo()); }
+    catch (e) { console.error('Линк за нарачки не е испратен:', e.message); return res.status(502).json({ error: 'Мејлот не се испрати. Обидете се повторно.' }); }
+  }
+  res.json({ ok: true });
+});
+app.get('/api/my-orders', (req, res) => {
+  const email = readMyToken(req.query.t);
+  if (!email) return res.status(401).json({ error: 'Линкот е истечен. Побарајте нов.' });
+  res.json({ email, orders: ordersOf(email).map(listItem) });
+});
+app.post('/api/my-orders/keys', (req, res) => { // нарачки запаметени на овој уред
+  const keys = Array.isArray(req.body?.keys) ? req.body.keys.slice(0, 50) : [];
+  res.json({ orders: keys.map(byToken).filter(Boolean).sort((a, b) => b.createdAt - a.createdAt).map(listItem) });
 });
 
 // Рецензии (се објавуваат по одобрување од админ)

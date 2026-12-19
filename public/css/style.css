@@ -66,6 +66,7 @@ p { margin: 0 0 1em; }
 .icon-btn svg { width: 21px; height: 21px; }
 .cart-count { position: absolute; top: 3px; right: 1px; background: var(--wine); color: #fff; font-size: .66rem; min-width: 18px; height: 18px; border-radius: 9px; display: grid; place-items: center; padding: 0 5px; font-weight: 800; border: 2px solid var(--cream); }
 .menu-toggle { display: none; }
+.nav-mine { display: none; }
 @media (max-width: 1000px) {
   .menu-toggle { display: inline-grid; }
   .nav { min-height: 70px; }
@@ -76,6 +77,8 @@ p { margin: 0 0 1em; }
   .nav-links a:hover, .nav-links a.active { background: var(--wine-soft); }
   .nav-links a::after { display: none; }
   .nav-social { display: none; }
+  .nav-mine { display: block; }
+  .my-btn { display: none; }
 }
 
 /* ---------- Buttons & forms ---------- */

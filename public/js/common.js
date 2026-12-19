@@ -25,6 +25,7 @@ const SM = (() => {
     cookie: svg('<path d="M12 3a9 9 0 1 0 9 9 3 3 0 0 1-3-3 3 3 0 0 1-3-3 3 3 0 0 1-3-3z"/><circle cx="8.5" cy="10" r=".8" fill="currentColor"/><circle cx="14" cy="15" r=".8" fill="currentColor"/><circle cx="9" cy="15.5" r=".8" fill="currentColor"/>'),
     info: svg('<circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 8h.01"/>'),
     sparkle: '<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 0c.6 6.5 5.5 11.4 12 12-6.5.6-11.4 5.5-12 12-.6-6.5-5.5-11.4-12-12C6.5 11.4 11.4 6.5 12 0z"/></svg>',
+    user: svg('<circle cx="12" cy="8" r="4"/><path d="M4 21c0-4.4 3.6-7 8-7s8 2.6 8 7"/>'),
     calendar: svg('<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/>')
   };
   const NAV = [
@@ -41,6 +42,8 @@ const SM = (() => {
   const money = n => `${String(Math.round(Number(n || 0))).replace(/\B(?=(\d{3})+(?!\d))/g, '.')} ${currency}`;
 
   // ---------- Безбедно локално складирање ----------
+  // Нарачки запаметени на овој уред (таен клуч од линкот)
+  const rememberOrder = link => { const k = (String(link || '').match(/[?&]k=([a-f0-9]{32})/) || [])[1] || (/^[a-f0-9]{32}$/.test(link) ? link : ''); if (!k) return; const l = store.get('sm-my-orders', []).filter(x => x !== k); l.unshift(k); store.set('sm-my-orders', l.slice(0, 50)); };
   const store = {
     get(k, def) { try { const v = localStorage.getItem(k); return v == null ? def : JSON.parse(v); } catch { return def; } },
     set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} }
@@ -111,9 +114,11 @@ const SM = (() => {
         <a href="/" class="logo" aria-label="${esc(s.brand)} – почетна"><img src="${esc(s.logo)}" alt="${esc(s.brand)}" width="128" height="58"></a>
         <ul class="nav-links" id="navLinks">
           ${NAV.map(([href, label]) => `<li><a href="${href}" class="${href.replace(/\.html$/, '') === here ? 'active' : ''}">${label}</a></li>`).join('')}
+          <li class="nav-mine"><a href="/my-orders" class="${here === '/my-orders' ? 'active' : ''}">Мои нарачки</a></li>
         </ul>
         <div class="nav-right">
           <span class="nav-social">${socialIcons(s)}</span>
+          <a href="/my-orders" class="icon-btn my-btn" aria-label="Мои нарачки" title="Мои нарачки">${I.user}</a>
           <a href="/cart.html" class="icon-btn" aria-label="Кошничка">${I.cart}<span class="cart-count hidden">0</span></a>
           <button class="icon-btn menu-toggle" aria-label="Мени" id="menuBtn">${I.menu}</button>
         </div>
@@ -137,7 +142,7 @@ const SM = (() => {
             <li><a href="/custom.html">Сопствен дизајн</a></li><li><a href="/cart.html">Кошничка</a></li></ul></div>
           <div><h4>Sweet Moments</h4><ul>
             <li><a href="/gallery.html">Галерија</a></li><li><a href="/reviews.html">Рецензии</a></li>
-            <li><a href="/contact.html">Контакт</a></li><li><a href="/terms.html">Услови за нарачка</a></li></ul></div>
+            <li><a href="/contact.html">Контакт</a></li><li><a href="/my-orders">Мои нарачки</a></li><li><a href="/terms.html">Услови за нарачка</a></li></ul></div>
           <div><h4>Контакт</h4><ul>
             ${s.phone ? `<li><a href="tel:${esc(s.phone.replace(/\s/g, ''))}">${esc(s.phone)}</a></li>` : ''}
             ${s.email ? `<li><a href="mailto:${esc(s.email)}">${esc(s.email)}</a></li>` : ''}
@@ -284,5 +289,5 @@ const SM = (() => {
 
   const ready = load().then(d => { renderChrome(d); return d; });
 
-  return { load, ready, esc, money, getCart, setCart, addProduct, addPackage, toast, qtyControl, postJSON, postForm, lightbox, stars, socialButtons, socialIcons, safeUrl, successHtml, I, store, ingredientsHtml, allergens, discountFor, nextDiscount, discountTier, checkForm, setupOrderForm, liveCheck };
+  return { rememberOrder, load, ready, esc, money, getCart, setCart, addProduct, addPackage, toast, qtyControl, postJSON, postForm, lightbox, stars, socialButtons, socialIcons, safeUrl, successHtml, I, store, ingredientsHtml, allergens, discountFor, nextDiscount, discountTier, checkForm, setupOrderForm, liveCheck };
 })();

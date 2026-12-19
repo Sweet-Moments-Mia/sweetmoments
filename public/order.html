@@ -57,6 +57,7 @@
     root.innerHTML = `<div class="card card-pad" style="text-align:center"><h3>Нарачката не е пронајдена</h3><p class="muted">Отворете ја преку копчето „Види или промени ја нарачката“ во мејлот што ви го испративме${callTxt}.</p></div>`;
     return;
   }
+  SM.rememberOrder(key);
   render();
 
   function render() {
@@ -87,24 +88,61 @@
         ${body}
         ${c.note ? `<div class="notice" style="margin-top:14px">${I.info}<span style="white-space:pre-wrap">Ваша забелешка: ${esc(c.note)}</span></div>` : ''}
       </div>
-      ${msgs.length ? `<div class="card card-pad"><h3 style="margin:0">Пораки</h3>${msgs.map(m => `<div class="mo-msg ${m.me ? 'me' : ''}"><span class="muted small">${m.me ? 'Вие · барање за промена' : 'Sweet Moments'} · ${esc(when(m.at))}${m.me && m.done ? ' · ✓ решено' : ''}</span><div style="white-space:pre-wrap">${esc(m.text)}</div></div>`).join('')}</div>` : ''}
+      ${msgs.length ? `<div class="card card-pad"><h3 style="margin:0">Пораки</h3>${msgs.map(m => `<div class="mo-msg ${m.me ? 'me' : ''}"><span class="muted small">${m.me ? (m.self ? 'Вие · промена' : 'Вие · барање за промена') : 'Sweet Moments'} · ${esc(when(m.at))}${m.me && m.done && !m.self ? ' · ✓ решено' : ''}</span><div style="white-space:pre-wrap">${esc(m.self ? m.text.replace(/^Купувачот сам смени:\n/, "Сменивте:\n").replace(/^Купувачот сам ја откажа нарачката./, "Ја откажавте нарачката.") : m.text)}</div></div>`).join('')}</div>` : ''}
+      ${o.canEdit ? `<form class="card card-pad form" id="edit">
+        <h3 style="margin:0">Сменете ја нарачката</h3>
+        <p class="muted" style="margin:0">Нарачката уште не е потврдена, па датумот, преземањето и забелешката можете да ги смените сами.</p>
+        <div class="form-row">
+          <label>Потребно до *<input type="date" name="date" required value="${esc(c.date || '')}" min="${new Date().toISOString().slice(0, 10)}"></label>
+          <label>Преземање<select name="delivery"><option value="pickup">Лично подигање</option><option value="delivery" ${c.delivery === 'delivery' ? 'selected' : ''}>Достава</option></select></label>
+        </div>
+        <div class="form-row ed-addr">
+          <label>Адреса *<input name="address" maxlength="300" value="${esc(c.address || '')}"></label>
+          <label>Град *<input name="city" maxlength="80" value="${esc(c.city || '')}"></label>
+        </div>
+        <label>Забелешка<textarea name="note" maxlength="2000" style="min-height:90px">${esc(c.note || '')}</textarea></label>
+        <button class="btn btn-block">Зачувај промени</button>
+        <button type="button" class="btn btn-ghost btn-block danger" id="cancel">Откажи ја нарачката</button>
+      </form>` : ''}
       ${o.canChange ? `<form class="card card-pad form" id="chg">
-        <h3 style="margin:0">Сакате нешто да смените?</h3>
+        <h3 style="margin:0">${o.canEdit ? 'Сакате да смените колачиња или дизајн?' : 'Сакате нешто да смените?'}</h3>
         <p class="muted" style="margin:0">Изберете што сакате да смените или напишете со свои зборови. Ќе ви одговориме по мејл или телефон и ќе ја смениме нарачката.${o.status === 'готова' || o.status === 'во изработка' ? ' <b>Колачињата веќе се подготвуваат, па некои промени можеби нема да се можни.</b>' : ''}</p>
         <div class="mo-chips">
-          <button type="button" data-t="Сакам друг датум: ">📅 Друг датум</button>
+          ${o.canEdit ? '' : `<button type="button" data-t="Сакам друг датум: ">📅 Друг датум</button>`}
           <button type="button" data-t="Сакам да додадам: ">➕ Додај колачиња</button>
           <button type="button" data-t="Сакам да тргнам: ">➖ Тргни колачиња</button>
           <button type="button" data-t="Сакам друг дизајн: ">🎨 Друг дизајн</button>
-          <button type="button" data-t="Сакам да ја сменам адресата / преземањето: ">📍 Адреса / преземање</button>
-          <button type="button" data-t="Сакам да ја откажам нарачката. Причина: ">✖ Откажи нарачка</button>
+          ${o.canEdit ? '' : `<button type="button" data-t="Сакам да ја сменам адресата / преземањето: ">📍 Адреса / преземање</button>
+          <button type="button" data-t="Сакам да ја откажам нарачката. Причина: ">✖ Откажи нарачка</button>`}
         </div>
         <label>Што сакате да смените? *<textarea name="text" required maxlength="2000" style="min-height:120px" placeholder="На пр. Сакам 6 Ѕвезди наместо 6 Елки"></textarea></label>
         <button class="btn btn-block" id="send">Испрати барање</button>
         ${open ? `<p class="muted small" style="margin:0">Имате ${open === 1 ? 'едно барање' : open + ' барања'} што чека одговор.</p>` : ''}
       </form>` : `<div class="notice">${I.info}<span>Оваа нарачка е ${esc(o.status)} и повеќе не може да се менува. За прашања пишете ни${callTxt}.</span></div>`}
-      <p class="muted small" style="text-align:center">Овој линк е само за вас – не го споделувајте. Повторно можете да го отворите од мејлот.</p>`;
+      <p class="muted small" style="text-align:center">Овој линк е само за вас – не го споделувајте. Сите ваши нарачки се во <a href="/my-orders">Мои нарачки</a>.</p>`;
     root.querySelectorAll('.order-imgs img').forEach(i => i.onclick = () => SM.lightbox(i.src));
+    const ed = document.getElementById('edit');
+    if (ed) {
+      const addr = ed.querySelector('.ed-addr');
+      const sync = () => { const on = ed.delivery.value === 'delivery'; addr.style.display = on ? '' : 'none'; ed.address.required = ed.city.required = on; };
+      ed.delivery.onchange = sync; sync();
+      ed.onsubmit = async ev => {
+        ev.preventDefault();
+        if (!ed.reportValidity()) return;
+        const btn = ed.querySelector('.btn'); btn.disabled = true;
+        try {
+          const r = await fetch('/api/order/' + encodeURIComponent(key), { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(Object.fromEntries(new FormData(ed))) });
+          const j = await r.json(); if (!r.ok) throw new Error(j.error || 'Грешка.');
+          o = j.order; render(); SM.toast('Промените се зачувани. Ви благодариме!');
+        } catch (err) { SM.toast(err.message, true); btn.disabled = false; }
+      };
+      document.getElementById('cancel').onclick = async () => {
+        if (!confirm('Дали сигурно сакате да ја откажете нарачката #' + o.number + '?')) return;
+        const reason = prompt('Причина (не е задолжително):') || '';
+        try { o = (await SM.postJSON('/api/order/' + encodeURIComponent(key) + '/cancel', { reason })).order; render(); SM.toast('Нарачката е откажана.'); }
+        catch (err) { SM.toast(err.message, true); }
+      };
+    }
     const f = document.getElementById('chg');
     if (!f) return;
     const ta = f.querySelector('textarea');

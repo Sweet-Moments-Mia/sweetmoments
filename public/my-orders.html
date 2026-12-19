@@ -1,0 +1,101 @@
+<!doctype html>
+<html lang="mk">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Мои нарачки – Sweet Moments</title>
+<meta name="description" content="Преглед на вашите нарачки кај Sweet Moments, Кочани.">
+<meta name="referrer" content="no-referrer">
+<link rel="icon" href="/images/logo-square.png">
+<link rel="stylesheet" href="/css/style.css">
+<style>
+  .mine { max-width: 760px; margin: 0 auto; display: grid; gap: 20px; }
+  .mine-list { display: grid; gap: 12px; }
+  .mine-item { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; padding: 18px 20px; text-decoration: none; color: inherit; transition: transform .15s, box-shadow .15s; }
+  .mine-item:hover { transform: translateY(-2px); }
+  .mine-item h3 { margin: 0 0 4px; }
+  .mine-st { background: var(--cream-2); border-radius: 999px; padding: 5px 12px; font-weight: 700; font-size: .85rem; white-space: nowrap; }
+  .mine-st.new { background: #fff0d4; color: #8a5a00; }
+  .mine-st.off { opacity: .6; }
+  .mine-form { display: flex; gap: 10px; flex-wrap: wrap; }
+  .mine-form input { flex: 1; min-width: 220px; }
+</style>
+</head>
+<body>
+<div id="site-header"></div>
+<div class="page-head container"><span class="eyebrow">Мои нарачки</span><h1>Вашите нарачки</h1><p>Погледнете ги вашите нарачки, сменете датум или адреса, или пишете ни ако сакате нешто друго.</p></div>
+<section class="section" style="padding-top:44px">
+  <div class="container"><div class="mine">
+    <div id="list"><p class="muted" style="text-align:center">Се вчитува…</p></div>
+    <form class="card card-pad form" id="form">
+      <h3 style="margin:0" id="formTitle">Ги барате вашите нарачки?</h3>
+      <p class="muted" style="margin:0">Внесете ја е-поштата со која нарачавте. Ќе ви испратиме линк – со еден клик ги гледате сите ваши нарачки, без лозинка.</p>
+      <div class="mine-form"><input name="email" type="email" required maxlength="120" autocomplete="email" placeholder="ime@primer.com"><button class="btn" id="btn">Испрати ми линк</button></div>
+      <p class="muted small" style="margin:0" id="phoneHint"></p>
+    </form>
+  </div></div>
+</section>
+<div id="site-footer"></div>
+<script src="/js/common.js"></script>
+<script>
+(async () => {
+  const d = await SM.ready;
+  const { esc, money } = SM;
+  const listEl = document.getElementById('list');
+  const MONTHS = ['јануари', 'февруари', 'март', 'април', 'мај', 'јуни', 'јули', 'август', 'септември', 'октомври', 'ноември', 'декември'];
+  const fmtDay = s => { const [y, m, dd] = String(s || '').split('-').map(Number); return y ? `${dd} ${MONTHS[m - 1]} ${y}` : ''; };
+  const STATUS_TXT = { 'нова': 'Примена', 'потврдена': 'Потврдена', 'во изработка': 'Во изработка', 'готова': 'Готова', 'испорачана': 'Предадена', 'откажана': 'Откажана' };
+  const phone = d.settings.phone;
+  if (phone) document.getElementById('phoneHint').innerHTML = `Нарачавте преку телефон или Instagram без е-пошта? Јавете ни се на <a href="tel:${esc(phone.replace(/\s/g, ''))}"><b>${esc(phone)}</b></a>.`;
+
+  const params = new URLSearchParams(location.search);
+  let orders = [], email = '';
+  try {
+    if (params.get('t')) { // дошле од линкот во мејлот
+      const r = await fetch('/api/my-orders?t=' + encodeURIComponent(params.get('t')));
+      const j = await r.json();
+      if (!r.ok) throw new Error(j.error);
+      email = j.email; orders = j.orders;
+      [...orders].reverse().forEach(o => SM.rememberOrder(o.k)); // запамти ги на овој уред
+      history.replaceState(null, '', '/my-orders');
+    }
+  } catch (e) { SM.toast(e.message || 'Линкот е истечен. Побарајте нов.', true); }
+  // и оние што се запаметени на овој уред
+  const keys = SM.store.get('sm-my-orders', []);
+  if (keys.length) {
+    try {
+      const j = await SM.postJSON('/api/my-orders/keys', { keys });
+      for (const o of j.orders) if (!orders.some(x => x.k === o.k)) orders.push(o);
+      SM.store.set('sm-my-orders', keys.filter(k => j.orders.some(o => o.k === k))); // избриши ги непостоечките
+    } catch {}
+  }
+  orders.sort((a, b) => b.createdAt - a.createdAt);
+
+  if (!orders.length) listEl.innerHTML = '';
+  else {
+    listEl.innerHTML = `<div class="mine-list">${email ? `<p class="muted" style="margin:0">Нарачки за <b>${esc(email)}</b></p>` : ''}${orders.map(o => `
+      <a class="card mine-item" href="/order?k=${esc(o.k)}">
+        <div><h3>Нарачка #${o.number}</h3>
+          <span class="muted small">${o.kind === 'custom' ? 'Сопствен дизајн · ' : ''}${o.cookieCount ? o.cookieCount + ' колачиња · ' : ''}${o.total != null ? money(o.total) : 'цена по договор'}${o.date ? ` · потребно до <b>${esc(fmtDay(o.date))}</b>` : ''}</span>
+          ${o.openChanges ? '<br><span class="small" style="color:#8a5a00">Барањето за промена чека одговор</span>' : ''}</div>
+        <span class="mine-st ${o.status === 'нова' ? 'new' : ['испорачана', 'откажана'].includes(o.status) ? 'off' : ''}">${esc(STATUS_TXT[o.status] || o.status)}</span>
+      </a>`).join('')}</div>
+      <p class="muted small" style="text-align:center;margin:12px 0 0">Кликнете на нарачката за детали и промени. Нарачките се запаметени на овој уред.</p>`;
+    document.getElementById('formTitle').textContent = 'Не ја гледате некоја нарачка?';
+  }
+
+  const f = document.getElementById('form');
+  f.onsubmit = async ev => {
+    ev.preventDefault();
+    const em = f.email.value.trim();
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(em)) { SM.toast('Внесете валидна е-пошта.', true); f.email.focus(); return; }
+    const btn = document.getElementById('btn'); btn.disabled = true;
+    try {
+      await SM.postJSON('/api/my-orders/link', { email: em });
+      f.innerHTML = `<h3 style="margin:0">Проверете ја е-поштата 📬</h3><p style="margin:0">Ако имате нарачки со <b>${esc(em)}</b>, ви испративме линк. Отворете го мејлот „Вашите нарачки – Sweet Moments“ (проверете и Spam). Линкот важи 1 час.</p>`;
+    } catch (err) { SM.toast(err.message, true); btn.disabled = false; }
+  };
+})();
+</script>
+</body>
+</html>

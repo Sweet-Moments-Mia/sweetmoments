@@ -117,7 +117,7 @@ form.onsubmit = async e => {
     const r = await SM.postForm('/api/custom-orders', fd);
     const d = await SM.ready;
     const em = SM.esc(fd.get('email') || '');
-    document.getElementById('root').innerHTML = SM.successHtml('Барањето е испратено!', `<p>Број на барање: <b>#${r.number}</b></p><p>Во најкраток можен рок ќе ви пишеме или ќе ве повикаме со понуда.</p>${r.mailed ? `<p class="muted">Ви испративме потврда на <b>${em}</b> (проверете и Spam).</p>` : ''}${r.link ? `<p style="margin:14px 0 0"><a class="btn btn-outline" href="${SM.esc(r.link)}">Види или промени ја нарачката</a></p><p class="muted small">Ако сакате нешто да смените, тоа можете преку овој линк${r.mailed ? ' (го има и во мејлот)' : ''}.</p>` : ''}`, d.settings);
+    document.getElementById('root').innerHTML = SM.successHtml('Барањето е испратено!', `<p>Број на барање: <b>#${r.number}</b></p><p>Во најкраток можен рок ќе ви пишеме или ќе ве повикаме со понуда.</p>${r.mailed ? `<p class="muted">Ви испративме потврда на <b>${em}</b> (проверете и Spam).</p>` : ''}${(SM.rememberOrder(r.link), '')}${r.link ? `<p style="margin:14px 0 0"><a class="btn btn-outline" href="${SM.esc(r.link)}">Види или промени ја нарачката</a></p><p class="muted small">Ако сакате нешто да смените, тоа можете преку овој линк${r.mailed ? ' (го има и во мејлот)' : ''}.</p>` : ''}`, d.settings);
     scrollTo(0, 0);
   } catch (err) {
     SM.toast(err.message, true);

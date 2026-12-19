@@ -167,7 +167,7 @@ SM.ready.then(d => {
       const r = await SM.postJSON('/api/orders', body);
       SM.setCart([]);
       document.getElementById('root').innerHTML = SM.successHtml('Ви благодариме за нарачката!',
-        `<p>Вашата нарачка <b>#${r.number}</b> е примена. Вкупно: <b>${money(r.total)}</b></p>${r.mailed ? `<p class="muted">Ви испративме потврда на <b>${esc(body.email)}</b> (проверете и Spam).</p>` : ''}${r.link ? `<p style="margin:14px 0 0"><a class="btn btn-outline" href="${SM.esc(r.link)}">Види или промени ја нарачката</a></p><p class="muted small">Ако сакате нешто да смените, тоа можете преку овој линк${r.mailed ? ' (го има и во мејлот)' : ''}.</p>` : ''}`, s);
+        `<p>Вашата нарачка <b>#${r.number}</b> е примена. Вкупно: <b>${money(r.total)}</b></p>${r.mailed ? `<p class="muted">Ви испративме потврда на <b>${esc(body.email)}</b> (проверете и Spam).</p>` : ''}${(SM.rememberOrder(r.link), '')}${r.link ? `<p style="margin:14px 0 0"><a class="btn btn-outline" href="${SM.esc(r.link)}">Види или промени ја нарачката</a></p><p class="muted small">Ако сакате нешто да смените, тоа можете преку овој линк${r.mailed ? ' (го има и во мејлот)' : ''}.</p>` : ''}`, s);
       scrollTo(0, 0);
     } catch (err) {
       SM.toast(err.message, true);

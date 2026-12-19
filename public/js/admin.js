@@ -604,6 +604,7 @@
         <div class="form-row"><label>Телефон <small>(на кој ве повикуваат)</small><input name="phone" value="${esc(s.phone)}" placeholder="07X XXX XXX"></label><label>Е-пошта <small>(јавна, опционално)</small><input name="email" type="email" value="${esc(s.email)}"></label></div>
         <label>Град / адреса <small>(опционално)</small><input name="address" value="${esc(s.address)}"></label>
         <div class="form-row"><label>Instagram линк <small>(празно = скриено)</small><input name="instagram" value="${esc(s.instagram)}" placeholder="https://instagram.com/..."></label><label>Facebook линк <small>(празно = скриено)</small><input name="facebook" value="${esc(s.facebook)}" placeholder="https://facebook.com/..."></label></div>
+        <div class="form-row"><label>Локација на мапата <small>(во Контакт; празно = градот погоре, „-“ = без мапа)</small><input name="mapQuery" value="${esc(s.mapQuery || '')}" placeholder="Кочани, Македонија"></label><label>Линк од Google Maps / профил <small>(опционално – копчето „Отвори во Google Maps“)</small><input name="mapsLink" value="${esc(s.mapsLink || '')}" placeholder="https://maps.app.goo.gl/..."></label></div>
         <label>Google верификација <small>(кодот од Google Search Console – може да го залепите целиот &lt;meta&gt; таг)</small><input name="googleVerification" value="${esc(s.googleVerification || '')}" placeholder="на пр. AbC123..."></label>
       </div>
       <div class="card card-pad form"><p class="panel-title" style="margin:0">Нарачки</p>

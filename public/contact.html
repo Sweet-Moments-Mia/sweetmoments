@@ -35,6 +35,7 @@
       <button class="btn btn-block" id="btn">Испрати порака</button>
     </form>
   </div>
+  <div class="container map-wrap" id="map" hidden></div>
 </section>
 <div id="site-footer"></div>
 <script src="/js/common.js"></script>
@@ -49,6 +50,14 @@ SM.ready.then(d => {
     s.address && `<li><span class="ico-wrap">${I.pin}</span><div><small>Локација</small>${e(s.address)}</div></li>`
   ].filter(Boolean).join('');
   document.getElementById('social').innerHTML = SM.socialButtons(s);
+  const q = (s.mapQuery || s.address || 'Кочани, Македонија').trim();
+  if (q !== '-') {
+    const link = SM.safeUrl(s.mapsLink) || 'https://www.google.com/maps/search/?api=1&query=' + encodeURIComponent(q);
+    const m = document.getElementById('map');
+    m.innerHTML = `<div class="card map-card"><iframe title="Мапа – ${e(q)}" loading="lazy" referrerpolicy="no-referrer-when-downgrade" src="https://www.google.com/maps?q=${encodeURIComponent(q)}&z=14&output=embed"></iframe>
+      <div class="map-bar"><span class="ico-wrap">${I.pin}</span><b>${e(q)}</b><a class="btn btn-sm" href="${e(link)}" target="_blank" rel="noopener">Отвори во Google Maps</a></div></div>`;
+    m.hidden = false;
+  }
 });
 const cform = document.getElementById('form');
 cform.noValidate = true;

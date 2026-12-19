@@ -461,7 +461,8 @@ function seoHead(req, file, html) {
       image: img, logo: b + '/images/logo-square.png', priceRange: '30–420 ден', currenciesAccepted: 'MKD', paymentAccepted: 'Готовина',
       address: { '@type': 'PostalAddress', addressLocality: 'Кочани', addressCountry: 'MK' },
       areaServed: 'Кочани', telephone: s.phone ? '+389' + String(s.phone).replace(/\D/g, '').replace(/^0/, '') : undefined,
-      email: s.email || undefined, sameAs: [s.instagram, s.facebook].filter(Boolean)
+      email: s.email || undefined, sameAs: [s.instagram, s.facebook, s.mapsLink].filter(Boolean),
+      hasMap: s.mapsLink || undefined
     };
     tags.push(`<script type="application/ld+json">${JSON.stringify(ld).replace(/</g, '\\u003c')}</script>`);
   }
@@ -959,7 +960,7 @@ app.put('/api/admin/settings', upload.single('logo'), (req, res) => {
   const b = req.body || {};
   const s = db.settings;
   for (const k of ['brand', 'sloganMk', 'sloganEn', 'heroText', 'about', 'phone', 'email', 'address',
-    'instagram', 'facebook', 'googleVerification', 'deliveryInfo', 'announcement', 'currency', 'orderEmail', 'ingredients', 'priceNote']) {
+    'instagram', 'facebook', 'mapQuery', 'mapsLink', 'googleVerification', 'deliveryInfo', 'announcement', 'currency', 'orderEmail', 'ingredients', 'priceNote']) {
     if (k in b) s[k] = str(b[k], 3000);
   }
   // ако е залепен целиот <meta ...> таг од Google, се зема само кодот

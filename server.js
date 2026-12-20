@@ -443,14 +443,14 @@ function seoHead(req, file, html) {
   const page = SEO_PAGES.find(p => p[1] === file);
   const title = (html.match(/<title>([^<]*)<\/title>/) || [])[1] || 'Sweet Moments';
   const desc = (html.match(/<meta name="description" content="([^"]*)"/) || [])[1] || '';
-  const img = b + '/images/r/nase-01.jpg';
+  const img = b + '/images/share.jpg';
   const tags = [];
   if (!page) tags.push('<meta name="robots" content="noindex">');
   else {
     const url = b + page[0];
     tags.push(`<link rel="canonical" href="${url}">`, '<meta property="og:type" content="website">', '<meta property="og:locale" content="mk_MK">',
       '<meta property="og:site_name" content="Sweet Moments">', `<meta property="og:title" content="${title}">`,
-      `<meta property="og:description" content="${desc}">`, `<meta property="og:url" content="${url}">`, `<meta property="og:image" content="${img}">`,
+      `<meta property="og:description" content="${desc}">`, `<meta property="og:url" content="${url}">`, `<meta property="og:image" content="${img}">`, '<meta property="og:image:width" content="1200">', '<meta property="og:image:height" content="630">',
       '<meta name="twitter:card" content="summary_large_image">');
   }
   if (s.googleVerification) tags.push(`<meta name="google-site-verification" content="${escHtml(s.googleVerification)}">`);

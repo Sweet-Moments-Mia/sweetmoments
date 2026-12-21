@@ -277,6 +277,11 @@ const SM = (() => {
     if (n && freeCities(s).map(normCity).some(f => f && n.includes(f))) return 0;
     return Math.max(0, Number(s.deliveryFee) || 0);
   }
+  // Најран датум за нарачка (денес + minDays), по локално време
+  function earliestDate(s) {
+    const d = new Date(); d.setDate(d.getDate() + (Number(s.minDays) || 0));
+    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+  }
   // Краток текст: „Достава: бесплатна во Кочани, за други места +150 ден“
   const deliveryText = s => Number(s.deliveryFee) > 0
     ? `Доставата${freeCities(s).length ? ` е бесплатна во ${freeCities(s).join(', ')}, а за други места чини` : ' чини'} ${money(s.deliveryFee)}`
@@ -291,6 +296,15 @@ const SM = (() => {
       form.address.required = on; form.city.required = on;
     };
     form.delivery.addEventListener('change', sync); sync();
+    ready.then(d => {
+      const n = Number(d.settings.minDays) || 0;
+      if (form.date && n) {
+        form.date.min = earliestDate(d.settings);
+        const hint = document.createElement('small');
+        hint.textContent = ` (најмалку ${n} дена однапред)`;
+        form.date.closest('label').insertBefore(hint, form.date);
+      }
+    });
     ready.then(d => { // кратко објаснување за цената на доставата
       const p = document.createElement('p');
       p.className = 'muted small'; p.style.cssText = 'grid-column:1/-1;margin:0';
@@ -311,5 +325,5 @@ const SM = (() => {
 
   const ready = load().then(d => { renderChrome(d); return d; });
 
-  return { deliveryFee, deliveryText, rememberOrder, load, ready, esc, money, getCart, setCart, addProduct, addPackage, toast, qtyControl, postJSON, postForm, lightbox, stars, socialButtons, socialIcons, safeUrl, successHtml, I, store, ingredientsHtml, allergens, discountFor, nextDiscount, discountTier, checkForm, setupOrderForm, liveCheck };
+  return { earliestDate, deliveryFee, deliveryText, rememberOrder, load, ready, esc, money, getCart, setCart, addProduct, addPackage, toast, qtyControl, postJSON, postForm, lightbox, stars, socialButtons, socialIcons, safeUrl, successHtml, I, store, ingredientsHtml, allergens, discountFor, nextDiscount, discountTier, checkForm, setupOrderForm, liveCheck };
 })();

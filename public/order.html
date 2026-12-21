@@ -94,7 +94,7 @@
         <h3 style="margin:0">Сменете ја нарачката</h3>
         <p class="muted" style="margin:0">Нарачката уште не е потврдена, па датумот, преземањето и забелешката можете да ги смените сами.</p>
         <div class="form-row">
-          <label>Потребно до *<input type="date" name="date" required value="${esc(c.date || '')}" min="${new Date().toISOString().slice(0, 10)}"></label>
+          <label>Потребно до *<input type="date" name="date" required value="${esc(c.date || '')}" min="${SM.earliestDate(d.settings)}"></label>
           <label>Преземање<select name="delivery"><option value="pickup">Лично подигање</option><option value="delivery" ${c.delivery === 'delivery' ? 'selected' : ''}>Достава</option></select></label>
         </div>
         <div class="form-row ed-addr">

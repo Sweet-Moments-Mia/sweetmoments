@@ -72,7 +72,6 @@ SM.ready.then(d => {
   if (s.announcement) { document.getElementById('announceText').textContent = s.announcement; document.getElementById('announceBox').classList.remove('hidden'); }
   const form = document.getElementById('checkout');
   SM.setupOrderForm(form);
-  form.date.min = new Date().toISOString().slice(0, 10);
   document.querySelectorAll('[name=packing]').forEach(r => r.onchange = draw);
 
   // отстрани ставки што повеќе не постојат (стари колачиња, пакети, дизајни)

@@ -80,7 +80,6 @@ document.querySelectorAll('[data-i]').forEach(e => e.innerHTML = SM.I[e.dataset.
 const form = document.getElementById('form');
 const occ = new URLSearchParams(location.search).get('occasion');
 if (occ) [...form.occasion.options].forEach(o => { if (o.text === occ) o.selected = true; });
-form.date.min = new Date().toISOString().slice(0, 10);
 SM.setupOrderForm(form);
 let files = [];
 const input = document.getElementById('files'), drop = document.getElementById('drop');

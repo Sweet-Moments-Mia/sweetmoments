@@ -34,7 +34,8 @@ function seed() {
       address: '',
       instagram: '',
       facebook: '',
-      deliveryInfo: 'Нарачките се примаат најмалку 3 дена однапред. Можно е подигање или достава по договор.',
+      deliveryInfo: 'Нарачките се примаат најмалку 4 дена однапред. Можно е подигање или достава по договор.',
+      minDays: 4,
       announcement: 'Нарачките за Нова година и Божиќ се примаат до 20 декември',
       ingredients: DEFAULT_INGREDIENTS,
       individualWrapPrice: 10,
@@ -189,6 +190,11 @@ async function loadDb() {
     db.settings.deliveryFee ??= 150;
     db.settings.freeDeliveryCities ??= 'Кочани';
     db.catalogVersion = 16;
+  }
+  if (db.catalogVersion < 17) { // нарачки најмалку 4 дена однапред
+    db.settings.minDays ??= 4;
+    db.settings.deliveryInfo = String(db.settings.deliveryInfo || '').replace(/најмалку 3 дена/g, 'најмалку 4 дена');
+    db.catalogVersion = 17;
   }
   save();
   await store.flush();
@@ -513,6 +519,10 @@ function personFields(b) {
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(p.email)) throw new Error('Внесете валидна е-пошта.');
   return p;
 }
+const mkToday = () => new Date(Date.now() + 2 * 3600e3).toISOString().slice(0, 10);
+const earliestDate = () => new Date(Date.now() + 2 * 3600e3 + num(db.settings.minDays) * 864e5).toISOString().slice(0, 10);
+const tooSoon = date => date && date < earliestDate()
+  ? `Нарачките се примаат најмалку ${num(db.settings.minDays)} дена однапред – изберете датум од ${fmtDay(earliestDate())} натаму.` : '';
 function customerFields(b) {
   const c = {
     ...personFields(b),
@@ -524,6 +534,8 @@ function customerFields(b) {
     if (!c.address) throw new Error('Внесете адреса за достава.');
     if (!c.city) throw new Error('Внесете град за достава.');
   } else { c.address = ''; c.city = ''; }
+  if (c.date && !/^\d{4}-\d{2}-\d{2}$/.test(c.date)) throw new Error('Невалиден датум.');
+  if (tooSoon(c.date)) throw new Error(tooSoon(c.date));
   if (!bool(b.consent)) throw new Error('Потребна е согласност со Политиката за приватност.');
   return c;
 }
@@ -785,7 +797,7 @@ function publicOrder(o) {
 app.get('/api/order/:k', (req, res) => {
   const o = byToken(req.params.k);
   if (!o) return res.status(404).json({ error: 'Нарачката не е пронајдена. Проверете го линкот од мејлот.' });
-  res.json({ order: publicOrder(o), settings: { phone: db.settings.phone, currency: db.settings.currency, instagram: db.settings.instagram, facebook: db.settings.facebook } });
+  res.json({ order: publicOrder(o), settings: { phone: db.settings.phone, currency: db.settings.currency, minDays: db.settings.minDays, instagram: db.settings.instagram, facebook: db.settings.facebook } });
 });
 app.post('/api/order/:k/change', rateLimit(10, 60 * 60 * 1000), (req, res) => {
   const o = byToken(req.params.k);
@@ -810,8 +822,7 @@ app.put('/api/order/:k', rateLimit(20, 60 * 60 * 1000), (req, res) => {
   const b = req.body || {}, c = o.customer, before = { ...c };
   const date = str(b.date, 10);
   if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) return res.status(400).json({ error: 'Изберете датум.' });
-  const today = new Date(Date.now() + 2 * 3600e3).toISOString().slice(0, 10); // време во Македонија (приближно)
-  if (date < today && date !== c.date) return res.status(400).json({ error: 'Датумот не може да биде во минатото.' });
+  if (date !== c.date && tooSoon(date)) return res.status(400).json({ error: tooSoon(date) });
   const delivery = b.delivery === 'delivery' ? 'delivery' : 'pickup';
   const address = delivery === 'delivery' ? str(b.address, 300) : '', city = delivery === 'delivery' ? str(b.city, 80) : '';
   if (delivery === 'delivery' && !address) return res.status(400).json({ error: 'Внесете адреса за достава.' });
@@ -993,6 +1004,7 @@ app.put('/api/admin/settings', upload.single('logo'), (req, res) => {
   // ако е залепен целиот <meta ...> таг од Google, се зема само кодот
   if ('googleVerification' in b) s.googleVerification = ((s.googleVerification.match(/content="([^"]+)"/) || [])[1] || s.googleVerification).trim().slice(0, 200);
   if ('individualWrapPrice' in b) s.individualWrapPrice = num(b.individualWrapPrice);
+  if ('minDays' in b) s.minDays = Math.min(60, Math.max(0, Math.floor(num(b.minDays))));
   if ('deliveryFee' in b) s.deliveryFee = Math.max(0, num(b.deliveryFee));
   if ('freeDeliveryCities' in b) s.freeDeliveryCities = str(b.freeDeliveryCities, 300);
   if ('festive' in b) s.festive = bool(b.festive);

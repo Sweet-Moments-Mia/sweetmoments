@@ -38,6 +38,8 @@ function seed() {
       announcement: 'Нарачките за Нова година и Божиќ се примаат до 20 декември',
       ingredients: DEFAULT_INGREDIENTS,
       individualWrapPrice: 10,
+      deliveryFee: 150,
+      freeDeliveryCities: 'Кочани',
       currency: 'ден',
       logo: ''
     },
@@ -182,6 +184,11 @@ async function loadDb() {
   if (db.catalogVersion < 15) { // таен линк за секоја нарачка (купувачот ја гледа и бара промени)
     for (const o of db.orders) o.token ||= newToken();
     db.catalogVersion = 15;
+  }
+  if (db.catalogVersion < 16) { // достава: +150 ден, бесплатно во Кочани
+    db.settings.deliveryFee ??= 150;
+    db.settings.freeDeliveryCities ??= 'Кочани';
+    db.catalogVersion = 16;
   }
   save();
   await store.flush();
@@ -522,6 +529,15 @@ function customerFields(b) {
 }
 const fullAddress = c => [c.address, c.city].filter(Boolean).join(', ');
 
+// Достава: се наплаќа (deliveryFee), освен во градовите со бесплатна достава (на кирилица или латиница)
+const CYR = { а: 'a', б: 'b', в: 'v', г: 'g', д: 'd', ѓ: 'g', е: 'e', ж: 'z', з: 'z', ѕ: 'dz', и: 'i', ј: 'j', к: 'k', л: 'l', љ: 'lj', м: 'm', н: 'n', њ: 'nj', о: 'o', п: 'p', р: 'r', с: 's', т: 't', ќ: 'k', у: 'u', ф: 'f', х: 'h', ц: 'c', ч: 'c', џ: 'dz', ш: 's' };
+const normCity = t => [...String(t || '').toLowerCase()].map(ch => CYR[ch] ?? ch).join('')
+  .normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/ch/g, 'c').replace(/sh/g, 's').replace(/zh/g, 'z').replace(/[^a-z]/g, '');
+const freeCity = city => { const n = normCity(city); return !!n && String(db.settings.freeDeliveryCities || '').split(',').map(normCity).some(f => f && n.includes(f)); };
+const deliveryFeeFor = c => (c.delivery === 'delivery' && !freeCity(c.city) ? Math.max(0, num(db.settings.deliveryFee)) : 0);
+const deliveryLine = o => o.customer?.delivery !== 'delivery' ? '' : o.deliveryFee ? `Достава: ${moneyTxt(o.deliveryFee)}` : (o.deliveryFee === 0 ? 'Достава: бесплатна' : '');
+const deliveryNote = c => c.delivery !== 'delivery' ? '' : deliveryFeeFor(c) ? ` Доставата (${moneyTxt(deliveryFeeFor(c))}) е вклучена во цената.` : ' Доставата е бесплатна.';
+
 // ---------- Известување по е-пошта за нова нарачка ----------
 // Начин 1 (препорачан за бесплатен Render): Brevo преку HTTPS → BREVO_API_KEY (+ MAIL_FROM = потврдена адреса во Brevo)
 // Начин 2: SMTP → SMTP_HOST, SMTP_USER, SMTP_PASS (не работи на бесплатниот Render – SMTP портите се блокирани)
@@ -565,12 +581,14 @@ const siteUrl = req => `${req.protocol}://${req.get('host')}`;
 // Состав на нарачката (за мејл)
 function orderSummary(o) {
   if (o.kind === 'custom') {
-    return [`Прилика: ${o.occasion}`, `Количина: ${o.quantity} колачиња`, `Опис: ${o.design}`, o.cookieText && `Текст на колачињата: ${o.cookieText}`]
+    return [`Прилика: ${o.occasion}`, `Количина: ${o.quantity} колачиња`, `Опис: ${o.design}`, o.cookieText && `Текст на колачињата: ${o.cookieText}`,
+      o.deliveryFee ? `Достава: +${moneyTxt(o.deliveryFee)} (се додава на цената)` : deliveryLine(o)]
       .filter(Boolean);
   }
   const rows = o.lines.map(l => `${l.name}${l.design ? ' – ' + l.design : ''} × ${l.qty} = ${moneyTxt(l.sum)}${l.mixed ? ' (мешан пакет – дизајните ги бираме ние)' : ''}`);
   if (o.discount) rows.push(`Попуст ${o.discountPct}%: −${moneyTxt(o.discount)}`);
   if (o.wrapFee) rows.push(`Поединечно пакување: ${moneyTxt(o.wrapFee)}`);
+  if (deliveryLine(o)) rows.push(deliveryLine(o));
   rows.push(`Вкупно: ${moneyTxt(o.total)}`);
   return rows;
 }
@@ -697,9 +715,10 @@ app.post('/api/orders', rateLimit(10, 60 * 60 * 1000), (req, res) => {
     const discountPct = discountFor(pickedCount, packing);
     const discount = Math.round(pickedSubtotal * discountPct / 100);
     const wrapFee = packing === 'individual' ? cookieCount * num(db.settings.individualWrapPrice) : 0;
+    const deliveryFee = deliveryFeeFor(customer);
     const order = {
       id: uid(), number: nextNumber(), token: newToken(), kind: 'cart', status: 'нова',
-      createdAt: Date.now(), customer, packing, lines, cookieCount, discountPct, discount, wrapFee, total: total - discount + wrapFee
+      createdAt: Date.now(), customer, packing, lines, cookieCount, discountPct, discount, wrapFee, deliveryFee, total: total - discount + wrapFee + deliveryFee
     };
     db.orders.push(order); save();
     notify(`Нова нарачка #${order.number} – ${order.total} ${db.settings.currency}`, [
@@ -707,12 +726,12 @@ app.post('/api/orders', rateLimit(10, 60 * 60 * 1000), (req, res) => {
       ...lines.map(l => `• ${l.name}${l.design ? ' – ' + l.design : ''} × ${l.qty} = ${l.sum}${l.cookies ? `\n   (${l.cookies.join(', ')})` : ''}${l.mixed ? ' (мешан – дизајните ги бираме ние)' : ''}`),
       `Пакување: ${packing === 'individual' ? 'Секое посебно' : 'Заедно во кутија'}`,
       discount && `Попуст ${discountPct}%: −${discount}`,
-      wrapFee && `Доплата за пакување: ${wrapFee}`, `ВКУПНО: ${order.total} ${db.settings.currency}`
+      wrapFee && `Доплата за пакување: ${wrapFee}`, customer.delivery === 'delivery' && `Достава: ${deliveryFee || 'бесплатна'}`, `ВКУПНО: ${order.total} ${db.settings.currency}`
     ]);
     const mailed = mailCustomer(order, {
       title: 'Вашата нарачка е примена',
       text: 'Ви благодариме! Вашата нарачка е примена. Наскоро ќе ве контактираме по телефон за да ја потврдиме и да се договориме за преземањето.',
-      extra: ['Плаќањето е при преземање.' + (customer.delivery === 'delivery' ? ' Испораката се наплаќа посебно – цената ја договараме по телефон.' : '')]
+      extra: ['Плаќањето е при преземање.' + deliveryNote(customer)]
     }, siteUrl(req), 'примена');
     res.json({ ok: true, number: order.number, total: order.total, mailed, link: orderLink(order, siteUrl(req)) });
   } catch (e) { res.status(400).json({ error: e.message }); }
@@ -729,7 +748,7 @@ app.post('/api/custom-orders', rateLimit(10, 60 * 60 * 1000), upload.array('imag
       id: uid(), number: nextNumber(), token: newToken(), kind: 'custom', status: 'нова', createdAt: Date.now(),
       customer, quantity, occasion: str(b.occasion, 60), design: str(b.design, 3000),
       cookieText: str(b.cookieText, 300), packing: b.packing === 'individual' ? 'individual' : 'together',
-      images: (req.files || []).map(fileUrl), total: null
+      images: (req.files || []).map(fileUrl), total: null, deliveryFee: deliveryFeeFor(customer)
     };
     db.orders.push(order); save();
     notify(`Барање за сопствен дизајн #${order.number} – ${quantity} колачиња`, [
@@ -758,7 +777,7 @@ function publicOrder(o) {
   return {
     number: o.number, kind: o.kind, status: o.status, createdAt: o.createdAt, canChange: canChange(o), canEdit: SELF_EDIT(o),
     customer: { name: c.name, phone: c.phone, email: c.email, delivery: c.delivery, address: c.address, city: c.city, date: c.date, note: c.note },
-    packing: o.packing, lines: o.lines, cookieCount: o.cookieCount, discount: o.discount, discountPct: o.discountPct, wrapFee: o.wrapFee, total: o.total,
+    packing: o.packing, lines: o.lines, cookieCount: o.cookieCount, discount: o.discount, discountPct: o.discountPct, wrapFee: o.wrapFee, deliveryFee: o.deliveryFee, total: o.total,
     occasion: o.occasion, quantity: o.quantity, design: o.design, cookieText: o.cookieText, images: o.images,
     replies: o.replies || [], changes: (o.changes || []).map(({ text, at, done, self }) => ({ text, at, done, self: !!self }))
   };
@@ -798,10 +817,18 @@ app.put('/api/order/:k', rateLimit(20, 60 * 60 * 1000), (req, res) => {
   if (delivery === 'delivery' && !address) return res.status(400).json({ error: 'Внесете адреса за достава.' });
   if (delivery === 'delivery' && !city) return res.status(400).json({ error: 'Внесете град за достава.' });
   Object.assign(c, { date, delivery, address, city, note: str(b.note, 2000) });
+  let feeTxt = '';
+  if (before.delivery !== c.delivery || before.city !== c.city) {
+    const oldFee = num(o.deliveryFee), newFee = deliveryFeeFor(c);
+    if (o.kind !== 'custom' && o.total != null) o.total = o.total - oldFee + newFee;
+    o.deliveryFee = newFee;
+    if (oldFee !== newFee) feeTxt = `Достава: ${oldFee ? moneyTxt(oldFee) : 'без доплата'} → ${newFee ? moneyTxt(newFee) : 'без доплата'}${o.kind !== 'custom' && o.total != null ? ` (вкупно сега ${moneyTxt(o.total)})` : ''}`;
+  }
   const diff = [
     before.date !== c.date && `Датум: ${fmtDay(before.date) || '—'} → ${fmtDay(c.date)}`,
     (before.delivery !== c.delivery || before.address !== c.address || before.city !== c.city) &&
       `Преземање: ${before.delivery === 'delivery' ? 'Достава ' + fullAddress(before) : 'Лично подигање'} → ${c.delivery === 'delivery' ? 'Достава ' + fullAddress(c) : 'Лично подигање'}`,
+    feeTxt,
     before.note !== c.note && `Забелешка: „${c.note || '(празно)'}“`
   ].filter(Boolean);
   if (!diff.length) return res.json({ ok: true, order: publicOrder(o) });
@@ -966,6 +993,8 @@ app.put('/api/admin/settings', upload.single('logo'), (req, res) => {
   // ако е залепен целиот <meta ...> таг од Google, се зема само кодот
   if ('googleVerification' in b) s.googleVerification = ((s.googleVerification.match(/content="([^"]+)"/) || [])[1] || s.googleVerification).trim().slice(0, 200);
   if ('individualWrapPrice' in b) s.individualWrapPrice = num(b.individualWrapPrice);
+  if ('deliveryFee' in b) s.deliveryFee = Math.max(0, num(b.deliveryFee));
+  if ('freeDeliveryCities' in b) s.freeDeliveryCities = str(b.freeDeliveryCities, 300);
   if ('festive' in b) s.festive = bool(b.festive);
   if ('disc1Min' in b) {
     s.discounts = [[b.disc1Min, b.disc1Pct], [b.disc2Min, b.disc2Pct]]
@@ -1138,7 +1167,9 @@ function manualOrder(b, o) {
     lines.push(line); sum += line.sum; cookieCount += count;
   }
   if (!lines.length) throw new Error('Додадете барем една ставка (колаче и количина).');
-  const total = b.total === '' || b.total == null ? sum : Math.max(0, num(b.total));
+  const mDelivery = { delivery, city: delivery === 'delivery' ? str(b.city, 80) : '' };
+  const deliveryFee = deliveryFeeFor(mDelivery);
+  const total = b.total === '' || b.total == null ? sum + deliveryFee : Math.max(0, num(b.total));
   Object.assign(o, {
     source: SOURCES.includes(b.source) ? b.source : 'Друго',
     customer: {
@@ -1147,7 +1178,7 @@ function manualOrder(b, o) {
       date, note: str(b.note, 2000)
     },
     packing: b.packing === 'individual' ? 'individual' : 'together',
-    lines, cookieCount, discountPct: 0, discount: 0, wrapFee: 0, total
+    lines, cookieCount, discountPct: 0, discount: 0, wrapFee: 0, deliveryFee, total
   });
   return o;
 }

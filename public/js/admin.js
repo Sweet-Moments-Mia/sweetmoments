@@ -351,11 +351,13 @@
         const body = o.kind === 'custom'
           ? `<div><p style="margin:0 0 6px"><b>${esc(o.occasion)}</b> · <b>${o.quantity} колачиња</b></p>
              <p style="margin:0;white-space:pre-wrap">${esc(o.design)}</p>
-             ${o.cookieText ? `<p style="margin:8px 0 0">Текст на колачињата: <b>${esc(o.cookieText)}</b></p>` : ''}</div>
+             ${o.cookieText ? `<p style="margin:8px 0 0">Текст на колачињата: <b>${esc(o.cookieText)}</b></p>` : ''}
+             ${o.deliveryFee ? `<p style="margin:8px 0 0">Достава: <b>+${money(o.deliveryFee)}</b> <span class="muted small">(додај ја на договорената цена)</span></p>` : ''}</div>
              ${o.images?.length ? `<div class="order-imgs">${o.images.map(i => `<img src="${esc(i)}" alt="">`).join('')}</div>` : ''}`
           : `<table class="lines">${o.lines.map(l => `<tr><td>${esc(l.name)}${l.design ? ` – <b>${esc(l.design)}</b>` : ''}${l.size ? ` <span class="muted">(${esc(l.size)})</span>` : ''}${l.cookies ? `<br><span class="muted small">${esc(tally(l.cookies))}</span>` : ''}${l.mixed ? '<br><span class="muted small">Мешан – дизајните ги бираш ти</span>' : ''}</td><td style="white-space:nowrap">× ${l.qty}</td><td style="text-align:right;white-space:nowrap">${money(l.sum)}</td></tr>`).join('')}
              ${o.discount ? `<tr><td>Попуст ${o.discountPct}% (сами избрани)</td><td></td><td style="text-align:right">−${money(o.discount)}</td></tr>` : ''}
              ${o.wrapFee ? `<tr><td>Поединечно пакување</td><td></td><td style="text-align:right">${money(o.wrapFee)}</td></tr>` : ''}
+             ${c.delivery === 'delivery' && o.deliveryFee != null ? `<tr><td>Достава</td><td></td><td style="text-align:right">${o.deliveryFee ? money(o.deliveryFee) : 'бесплатна'}</td></tr>` : ''}
              <tr><td><b>Вкупно</b> <span class="muted small">(${o.cookieCount} колачиња)</span></td><td></td><td style="text-align:right"><b>${money(o.total)}</b></td></tr></table>`;
         const card = h(`<div class="card row-card">
           <div class="order-head">
@@ -609,6 +611,7 @@
       </div>
       <div class="card card-pad form"><p class="panel-title" style="margin:0">Нарачки</p>
         <div class="form-row"><label>Доплата за поединечно пакување <small>(по колаче)</small><input name="individualWrapPrice" type="number" min="0" value="${esc(s.individualWrapPrice)}"></label><label>Валута<input name="currency" value="${esc(s.currency)}"></label></div>
+        <div class="form-row"><label>Цена на достава <small>(0 = бесплатна насекаде)</small><input name="deliveryFee" type="number" min="0" value="${esc(s.deliveryFee ?? 150)}"></label><label>Бесплатна достава во <small>(градови, одделени со запирка)</small><input name="freeDeliveryCities" value="${esc(s.freeDeliveryCities ?? 'Кочани')}" placeholder="Кочани"></label></div>
         <label>Белешка за цените <small>(се прикажува над колачињата)</small><input name="priceNote" value="${esc(s.priceNote || '')}"></label>
         <p class="muted small" style="margin:0">Попуст кога купувачот сам избира ТОЧНО толку колачиња и се спакувани заедно во кутија (не важи за поединечно пакување и за мешаните пакети):</p>
         <div class="form-row">

@@ -49,7 +49,7 @@
           <label>Град *<input name="city" maxlength="80" autocomplete="address-level2" placeholder="на пр. Кочани"></label>
         </div>
         <label>Забелешка <small>(посебни желби, алергии…)</small><textarea name="note" maxlength="2000"></textarea></label>
-        <div class="notice"><span data-i="phone"></span><span>По нарачката <b>ќе ве контактираме по телефон</b> за потврда, цена на достава и време на преземање. <b>Плаќањето е при преземање.</b> <span id="deliveryInfo"></span></span></div>
+        <div class="notice"><span data-i="phone"></span><span>По нарачката <b>ќе ве контактираме по телефон</b> за потврда и време на преземање. <b>Плаќањето е при преземање.</b> <span id="deliveryInfo"></span></span></div>
         <label class="check"><input type="checkbox" name="consent" required><span>Се согласувам моите податоци да се користат за обработка на нарачката според <a href="/privacy.html" target="_blank">Политиката за приватност</a> и ги прифаќам <a href="/terms.html" target="_blank">Условите за нарачка</a>.</span></label>
         <button class="btn btn-block" type="submit" id="submitBtn">Испрати нарачка</button>
       </form>
@@ -136,6 +136,8 @@ SM.ready.then(d => {
     const packing = document.querySelector('[name=packing]:checked').value;
     const individual = packing === 'individual';
     const fee = individual ? cookies * wrapPrice : 0;
+    const dFee = SM.deliveryFee(s, form.delivery.value, form.city.value);
+    const isDelivery = form.delivery.value === 'delivery';
     const pct = SM.discountFor(s, picked, packing);
     const disc = Math.round(pickedSub * pct / 100);
     const next = SM.nextDiscount(s, picked);
@@ -148,11 +150,14 @@ SM.ready.then(d => {
       <div><span class="muted">Меѓузбир</span><span>${money(sub)}</span></div>
       ${disc ? `<div style="color:#2f7d4f"><span>Попуст ${pct}% (${picked} избрани колачиња во кутија)</span><span>−${money(disc)}</span></div>` : ''}
       ${fee ? `<div><span class="muted">Поединечно пакување (${cookies} × ${money(wrapPrice)})</span><span>${money(fee)}</span></div>` : ''}
-      <div class="grand"><span>Вкупно</span><span>${money(sub - disc + fee)}</span></div>
+      ${isDelivery ? `<div><span class="muted">Достава${form.city.value.trim() ? '' : ' <small>(внесете град)</small>'}</span><span>${dFee ? money(dFee) : (form.city.value.trim() ? '<b style="color:#2f7d4f">бесплатна</b>' : '—')}</span></div>` : ''}
+      <div class="grand"><span>Вкупно</span><span>${money(sub - disc + fee + dFee)}</span></div>
       ${hint ? `<div class="notice" style="margin-top:8px">${I.gift}<span>${hint}</span></div>` : ''}
-      <div class="muted small">Плаќањето е при преземање. Испораката се наплаќа посебно – цената ја договараме по телефон.</div>`;
+      <div class="muted small">Плаќањето е при преземање. ${esc(SM.deliveryText(s))}.</div>`;
   }
   draw();
+  form.delivery.addEventListener('change', draw);
+  form.city.addEventListener('input', draw);
 
   form.onsubmit = async e => {
     e.preventDefault();

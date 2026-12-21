@@ -68,10 +68,11 @@
          <p style="margin:0;white-space:pre-wrap">${esc(o.design)}</p>
          ${o.cookieText ? `<p style="margin:8px 0 0">Текст на колачињата: <b>${esc(o.cookieText)}</b></p>` : ''}
          ${o.images?.length ? `<div class="order-imgs">${o.images.map(i => `<img src="${esc(i)}" alt="">`).join('')}</div>` : ''}
-         <p style="margin:12px 0 0">Цена: <b>${o.total != null ? money(o.total) : 'ќе ви ја кажеме наскоро'}</b></p>`
+         <p style="margin:12px 0 0">Цена: <b>${o.total != null ? money(o.total) : 'ќе ви ја кажеме наскоро'}</b>${o.deliveryFee ? ` + достава <b>${money(o.deliveryFee)}</b>` : ''}</p>`
       : `<table class="mo-lines">${(o.lines || []).map(l => `<tr><td>${esc(l.name)}${l.design ? ` – <b>${esc(l.design)}</b>` : ''}${l.cookies ? `<br><span class="muted small">${esc(l.cookies.join(', '))}</span>` : ''}${l.mixed ? '<br><span class="muted small">Мешан пакет – дизајните ги бираме ние</span>' : ''} <span class="muted">× ${l.qty}</span></td><td>${money(l.sum)}</td></tr>`).join('')}
          ${o.discount ? `<tr><td>Попуст ${o.discountPct}%</td><td>−${money(o.discount)}</td></tr>` : ''}
          ${o.wrapFee ? `<tr><td>Поединечно пакување</td><td>${money(o.wrapFee)}</td></tr>` : ''}
+         ${c.delivery === 'delivery' && o.deliveryFee != null ? `<tr><td>Достава</td><td>${o.deliveryFee ? money(o.deliveryFee) : 'бесплатна'}</td></tr>` : ''}
          <tr><td><b>Вкупно</b></td><td><b>${money(o.total)}</b></td></tr></table>`;
     const msgs = [...(o.changes || []).map(x => ({ ...x, me: true })), ...(o.replies || [])].sort((a, b) => a.at - b.at);
     const open = (o.changes || []).filter(x => !x.done).length;

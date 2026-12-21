@@ -266,6 +266,22 @@ const SM = (() => {
     const upd = e => { const el = e.target; if (el.setCustomValidity) el.setCustomValidity(el.required && form.classList.contains('tried') ? fieldMsg(el) : ''); };
     form.addEventListener('input', upd); form.addEventListener('change', upd);
   }
+  // Достава: +deliveryFee, освен во градовите со бесплатна достава (исто како на серверот)
+  const CYR = { а: 'a', б: 'b', в: 'v', г: 'g', д: 'd', ѓ: 'g', е: 'e', ж: 'z', з: 'z', ѕ: 'dz', и: 'i', ј: 'j', к: 'k', л: 'l', љ: 'lj', м: 'm', н: 'n', њ: 'nj', о: 'o', п: 'p', р: 'r', с: 's', т: 't', ќ: 'k', у: 'u', ф: 'f', х: 'h', ц: 'c', ч: 'c', џ: 'dz', ш: 's' };
+  const normCity = t => [...String(t || '').toLowerCase()].map(ch => CYR[ch] ?? ch).join('')
+    .normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/ch/g, 'c').replace(/sh/g, 's').replace(/zh/g, 'z').replace(/[^a-z]/g, '');
+  const freeCities = s => String(s.freeDeliveryCities || '').split(',').map(x => x.trim()).filter(Boolean);
+  function deliveryFee(s, delivery, city) {
+    if (delivery !== 'delivery') return 0;
+    const n = normCity(city);
+    if (n && freeCities(s).map(normCity).some(f => f && n.includes(f))) return 0;
+    return Math.max(0, Number(s.deliveryFee) || 0);
+  }
+  // Краток текст: „Достава: бесплатна во Кочани, за други места +150 ден“
+  const deliveryText = s => Number(s.deliveryFee) > 0
+    ? `Доставата${freeCities(s).length ? ` е бесплатна во ${freeCities(s).join(', ')}, а за други места чини` : ' чини'} ${money(s.deliveryFee)}`
+    : 'Доставата е бесплатна';
+
   // Форма за нарачка: при „Достава“ адресата и градот стануваат задолжителни
   function setupOrderForm(form) {
     const wrap = form.querySelector('#addrWrap');
@@ -275,6 +291,12 @@ const SM = (() => {
       form.address.required = on; form.city.required = on;
     };
     form.delivery.addEventListener('change', sync); sync();
+    ready.then(d => { // кратко објаснување за цената на доставата
+      const p = document.createElement('p');
+      p.className = 'muted small'; p.style.cssText = 'grid-column:1/-1;margin:0';
+      p.textContent = deliveryText(d.settings) + '.';
+      wrap.appendChild(p);
+    });
     liveCheck(form);
   }
 
@@ -289,5 +311,5 @@ const SM = (() => {
 
   const ready = load().then(d => { renderChrome(d); return d; });
 
-  return { rememberOrder, load, ready, esc, money, getCart, setCart, addProduct, addPackage, toast, qtyControl, postJSON, postForm, lightbox, stars, socialButtons, socialIcons, safeUrl, successHtml, I, store, ingredientsHtml, allergens, discountFor, nextDiscount, discountTier, checkForm, setupOrderForm, liveCheck };
+  return { deliveryFee, deliveryText, rememberOrder, load, ready, esc, money, getCart, setCart, addProduct, addPackage, toast, qtyControl, postJSON, postForm, lightbox, stars, socialButtons, socialIcons, safeUrl, successHtml, I, store, ingredientsHtml, allergens, discountFor, nextDiscount, discountTier, checkForm, setupOrderForm, liveCheck };
 })();

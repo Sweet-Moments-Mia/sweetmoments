@@ -282,7 +282,7 @@ const SM = (() => {
     const d = new Date(); d.setDate(d.getDate() + (Number(s.minDays) || 0));
     return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
   }
-  // Краток текст: „Достава: бесплатна во Кочани, за други места +150 ден“
+  // Краток текст: „Достава: бесплатна во Кочани, а за други места чини 160 ден“
   const deliveryText = s => Number(s.deliveryFee) > 0
     ? `Доставата${freeCities(s).length ? ` е бесплатна во ${freeCities(s).join(', ')}, а за други места чини` : ' чини'} ${money(s.deliveryFee)}`
     : 'Доставата е бесплатна';

@@ -39,7 +39,7 @@ function seed() {
       announcement: 'Нарачките за Нова година и Божиќ се примаат до 20 декември',
       ingredients: DEFAULT_INGREDIENTS,
       individualWrapPrice: 10,
-      deliveryFee: 150,
+      deliveryFee: 160,
       freeDeliveryCities: 'Кочани',
       currency: 'ден',
       logo: ''
@@ -195,6 +195,11 @@ async function loadDb() {
     db.settings.minDays ??= 4;
     db.settings.deliveryInfo = String(db.settings.deliveryInfo || '').replace(/најмалку 3 дена/g, 'најмалку 4 дена');
     db.catalogVersion = 17;
+  }
+  if (db.catalogVersion < 18) { // доставата е 160 ден (беше 150)
+    if (db.settings.deliveryFee === 150) db.settings.deliveryFee = 160;
+    db.settings.deliveryInfo = String(db.settings.deliveryInfo || '').replace(/за други места чини 150 ден/g, 'за други места чини 160 ден');
+    db.catalogVersion = 18;
   }
   save();
   await store.flush();

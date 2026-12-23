@@ -612,7 +612,7 @@
       <div class="card card-pad form"><p class="panel-title" style="margin:0">Нарачки</p>
         <div class="form-row"><label>Доплата за поединечно пакување <small>(по колаче)</small><input name="individualWrapPrice" type="number" min="0" value="${esc(s.individualWrapPrice)}"></label><label>Валута<input name="currency" value="${esc(s.currency)}"></label></div>
         <label>Нарачки најмалку <small>(дена однапред – купувачот не може да избере поран датум)</small><input name="minDays" type="number" min="0" max="60" value="${esc(s.minDays ?? 4)}"></label>
-        <div class="form-row"><label>Цена на достава <small>(0 = бесплатна насекаде)</small><input name="deliveryFee" type="number" min="0" value="${esc(s.deliveryFee ?? 150)}"></label><label>Бесплатна достава во <small>(градови, одделени со запирка)</small><input name="freeDeliveryCities" value="${esc(s.freeDeliveryCities ?? 'Кочани')}" placeholder="Кочани"></label></div>
+        <div class="form-row"><label>Цена на достава <small>(0 = бесплатна насекаде)</small><input name="deliveryFee" type="number" min="0" value="${esc(s.deliveryFee ?? 160)}"></label><label>Бесплатна достава во <small>(градови, одделени со запирка)</small><input name="freeDeliveryCities" value="${esc(s.freeDeliveryCities ?? 'Кочани')}" placeholder="Кочани"></label></div>
         <label>Белешка за цените <small>(се прикажува над колачињата)</small><input name="priceNote" value="${esc(s.priceNote || '')}"></label>
         <p class="muted small" style="margin:0">Попуст кога купувачот сам избира ТОЧНО толку колачиња и се спакувани заедно во кутија (не важи за поединечно пакување и за мешаните пакети):</p>
         <div class="form-row">

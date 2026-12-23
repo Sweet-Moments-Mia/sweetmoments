@@ -201,6 +201,21 @@ async function loadDb() {
     db.settings.deliveryInfo = String(db.settings.deliveryInfo || '').replace(/за други места чини 150 ден/g, 'за други места чини 160 ден');
     db.catalogVersion = 18;
   }
+  if (db.catalogVersion < 19) { // новите (непотврдени) нарачки со достава ја добиваат сегашната цена на достава
+    for (const o of db.orders) {
+      const c = o.customer || {};
+      if (o.status !== 'нова' || c.delivery !== 'delivery') continue;
+      if (!c.city && !freeCity(c.address)) continue; // стара нарачка без град – не се погодува
+      const oldFee = num(o.deliveryFee), fee = c.city ? deliveryFeeFor(c) : 0;
+      // рачна нарачка со договорена (рачно внесена) цена не се менува
+      if (o.kind === 'manual' && o.total !== (o.lines || []).reduce((s, l) => s + l.sum, 0) + oldFee) continue;
+      if (o.deliveryFee === fee) continue;
+      o.beforeFeeChange = { deliveryFee: o.deliveryFee ?? null, total: o.total ?? null }; // за враќање назад
+      if (o.kind !== 'custom' && o.total != null) o.total += fee - oldFee;
+      o.deliveryFee = fee;
+    }
+    db.catalogVersion = 19;
+  }
   save();
   await store.flush();
 }

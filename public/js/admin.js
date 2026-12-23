@@ -277,7 +277,7 @@
       <div><p class="panel-title" style="margin:6px 0 10px">Колачиња</p><div class="m-lines" style="display:grid;gap:10px"></div>
         <button type="button" class="btn btn-sm btn-outline add" style="margin-top:10px">+ Додади ставка</button></div>
       <div class="fields">
-        <label>Вкупна цена (${esc(D.settings.currency)}) <small class="auto muted"></small><input name="total" type="number" min="0" placeholder="автоматски" value="${o && o.total !== o.lines.reduce((s, l) => s + l.sum, 0) ? esc(o.total) : ''}"></label>
+        <label>Вкупна цена (${esc(D.settings.currency)}) <small class="auto muted"></small><input name="total" type="number" min="0" placeholder="автоматски" value="${o && o.total !== o.lines.reduce((s, l) => s + l.sum, 0) + (o.deliveryFee || 0) ? esc(o.total) : ''}"></label>
         <label class="wide">Забелешка <small>(дизајн, текст, договор...)</small><textarea name="note" rows="2">${esc(c.note || '')}</textarea></label>
       </div>
       <div class="actions" style="justify-content:flex-end"><button class="btn">${isNew ? 'Зачувај нарачка' : 'Зачувај промени'}</button></div>

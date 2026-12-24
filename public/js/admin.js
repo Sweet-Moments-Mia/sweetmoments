@@ -163,32 +163,54 @@
   };
   const isoDay = d => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 
+  // Кои статуси се скриени (посебно за Нарачки и за Календар) – се памети во прелистувачот
+  const HIDE = [['готова', 'Скриј готови'], ['испорачана', 'Скриј испорачани'], ['откажана', 'Скриј откажани']];
+  const loadHidden = (k, def) => { try { const x = JSON.parse(localStorage.getItem(k)); return Array.isArray(x) ? x : def; } catch { return def; } };
+  function hideToggles(k, hidden, onChange) {
+    const el = h(`<div class="actions hide-t">${HIDE.map(([s, l]) => `<label class="toggle small"><input type="checkbox" value="${s}" ${hidden.includes(s) ? 'checked' : ''}> ${l}</label>`).join('')}</div>`);
+    el.querySelectorAll('input').forEach(i => i.onchange = () => {
+      const now = [...el.querySelectorAll('input:checked')].map(x => x.value);
+      try { localStorage.setItem(k, JSON.stringify(now)); } catch {}
+      onChange(now);
+    });
+    return el;
+  }
+
   function orders(v) {
-    let filter = '';
+    let filter = '', hidden = loadHidden('sm_hide_orders', []);
     const sel = h(`<select><option value="">Сите статуси</option>${STATUSES.map(s => `<option>${s}</option>`).join('')}</select>`);
     sel.onchange = () => { filter = sel.value; draw(); };
     $('#viewActions').appendChild(sel);
     const addBtn = h('<button class="btn btn-sm">+ Нова нарачка</button>');
     addBtn.onclick = () => openManual(v, null, isoDay(new Date()));
     $('#viewActions').appendChild(addBtn);
+    const bar = h('<div class="card hide-bar"></div>');
+    bar.appendChild(hideToggles('sm_hide_orders', hidden, x => { hidden = x; draw(); }));
+    const note = h('<span class="muted small"></span>');
+    bar.appendChild(note);
+    v.appendChild(bar);
     const rows = h('<div class="rows"></div>');
     v.appendChild(rows);
     function draw() {
       rows.innerHTML = '';
-      const list = [...D.orders].reverse().filter(o => !filter || o.status === filter);
-      if (!list.length) rows.innerHTML = '<div class="card empty-state">Нема нарачки.</div>';
+      // Избран статус од менито секогаш се прикажува; нарачка со неодговорено барање за промена никогаш не се крие
+      const all = [...D.orders].reverse().filter(o => !filter || o.status === filter);
+      const list = all.filter(o => filter || !hidden.includes(o.status) || openChanges(o));
+      const off = all.length - list.length;
+      note.textContent = off ? `Скриени: ${off}` : '';
+      if (!list.length) rows.innerHTML = `<div class="card empty-state">${off ? 'Сите нарачки се скриени.' : 'Нема нарачки.'}</div>`;
       for (const o of list) rows.appendChild(orderCard(o));
     }
     draw();
   }
 
   // ---------- Календар ----------
-  const cal = { month: null, day: null, hideCancelled: true };
+  const cal = { month: null, day: null, hidden: loadHidden('sm_hide_calendar', ['откажана']) };
   function calendar(v) {
     const today = isoDay(new Date());
     if (!cal.month) { const n = new Date(); cal.month = new Date(n.getFullYear(), n.getMonth(), 1); }
     if (!cal.day) cal.day = today;
-    const shown = o => !(cal.hideCancelled && o.status === 'откажана');
+    const shown = o => !cal.hidden.includes(o.status);
     const byDay = {};
     for (const o of D.orders) if (o.customer?.date && shown(o)) (byDay[o.customer.date] ||= []).push(o);
     const noDate = D.orders.filter(o => !o.customer?.date && shown(o) && !['испорачана', 'откажана'].includes(o.status));
@@ -198,14 +220,13 @@
       <b class="cal-title"></b>
       <button class="icon-btn next" aria-label="Следен месец">›</button>
       <button class="btn btn-sm btn-outline today">Денес</button>
-      <label class="toggle small" style="margin-left:auto"><input type="checkbox" class="hc" ${cal.hideCancelled ? 'checked' : ''}> Скриј откажани</label>
     </div>`);
     const m = cal.month;
     head.querySelector('.cal-title').textContent = `${MONTHS[m.getMonth()]} ${m.getFullYear()}`;
     head.querySelector('.prev').onclick = () => { cal.month = new Date(m.getFullYear(), m.getMonth() - 1, 1); render(); };
     head.querySelector('.next').onclick = () => { cal.month = new Date(m.getFullYear(), m.getMonth() + 1, 1); render(); };
     head.querySelector('.today').onclick = () => { const n = new Date(); cal.month = new Date(n.getFullYear(), n.getMonth(), 1); cal.day = today; render(); };
-    head.querySelector('.hc').onchange = e => { cal.hideCancelled = e.target.checked; render(); };
+    head.appendChild(hideToggles('sm_hide_calendar', cal.hidden, x => { cal.hidden = x; render(); }));
     v.appendChild(head);
     const addBtn = h('<button class="btn btn-sm">+ Нова нарачка</button>');
     addBtn.onclick = () => openManual(v, null, cal.day);
@@ -230,8 +251,10 @@
     v.appendChild(grid);
 
     const sel = (byDay[cal.day] || []).sort((a, b) => a.number - b.number);
+    const off = D.orders.filter(o => o.customer?.date === cal.day && !shown(o)).length;
+    const offNote = off ? ` · скриени: ${off}` : '';
     const dayBox = h(`<div id="calDay" style="margin-top:22px"><h2 style="font-size:1.7rem;margin:0 0 4px;text-transform:capitalize">${esc(fmtDay(cal.day, true))}${cal.day === today ? ' · денес' : ''}</h2>
-      <div class="order-head" style="margin:0 0 14px"><p class="muted small" style="margin:0">${sel.length ? `${sel.length} ${sel.length === 1 ? 'нарачка' : 'нарачки'} · ${sel.reduce((s, o) => s + (o.cookieCount || o.quantity || 0), 0)} колачиња` : 'Нема нарачки за овој ден.'}</p>
+      <div class="order-head" style="margin:0 0 14px"><p class="muted small" style="margin:0">${sel.length ? `${sel.length} ${sel.length === 1 ? 'нарачка' : 'нарачки'} · ${sel.reduce((s, o) => s + (o.cookieCount || o.quantity || 0), 0)} колачиња` : off ? 'Нема други нарачки за овој ден' : 'Нема нарачки за овој ден.'}${offNote}</p>
         <button class="btn btn-sm btn-outline add-day">+ Додади нарачка за овој ден</button></div><div class="rows"></div></div>`);
     dayBox.querySelector('.add-day').onclick = () => openManual(v, null, cal.day);
     sel.forEach(o => dayBox.querySelector('.rows').appendChild(orderCard(o)));

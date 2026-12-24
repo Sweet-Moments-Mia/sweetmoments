@@ -228,6 +228,11 @@ async function loadDb() {
     }
     db.catalogVersion = 20;
   }
+  if (db.catalogVersion < 21) { // нови вистински фотографии за „Гринч“ и класичниот „Ирвас“ – старите се тргаат секаде
+    const swap = { '/images/c/krug-zeleno-lice.jpg': '/images/c/krug-grinc.jpg', '/images/c/irvas-oblik.jpg': '/images/c/irvas-crven-nos.jpg' };
+    for (const x of [...db.products, ...db.products.flatMap(p => p.designs || []), ...db.gallery]) if (swap[x.image]) x.image = swap[x.image];
+    db.catalogVersion = 21;
+  }
   save();
   await store.flush();
 }

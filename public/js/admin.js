@@ -106,7 +106,9 @@
     const active = D.orders.filter(o => !['испорачана', 'откажана'].includes(o.status));
     const month = new Date(); month.setDate(1); month.setHours(0, 0, 0, 0);
     const revenue = D.orders.filter(o => o.createdAt >= month && o.status !== 'откажана').reduce((s, o) => s + (o.total || 0), 0);
+    const cancelled = D.orders.filter(o => o.status === 'откажана').length;
     v.appendChild(h(`<div class="stats">
+      <div class="card stat"><span class="ico-wrap">${I.orders}</span><div><b>${D.orders.length - cancelled}</b><span>Вкупно нарачки${cancelled ? ` <small>(+${cancelled} ${cancelled === 1 ? 'откажана' : 'откажани'})</small>` : ''}</span></div></div>
       <div class="card stat"><span class="ico-wrap">${I.orders}</span><div><b>${newO.length}</b><span>Нови нарачки</span></div></div>
       <div class="card stat"><span class="ico-wrap">${I.box}</span><div><b>${active.length}</b><span>Активни нарачки</span></div></div>
       <div class="card stat"><span class="ico-wrap">${I.money}</span><div><b>${money(revenue)}</b><span>Овој месец</span></div></div>

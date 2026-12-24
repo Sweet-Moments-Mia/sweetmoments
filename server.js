@@ -216,6 +216,18 @@ async function loadDb() {
     }
     db.catalogVersion = 19;
   }
+  if (db.catalogVersion < 20) { // состав на пакетите и кутии – за броењето во „Подготовка“
+    const six = [['Елка'], ['Снешко'], ['Ракавица', 'Шарена'], ['Ирвас'], ['Човече'], ['Круг', 'Гринч']];
+    const nine = [...six, ['Свеќа'], ['Куќичка'], ['Круг', 'Дедо Мраз']];
+    const twelve = [...nine, ['Правоаголник', 'Merry'], ['Ѕвезда со мрвици'], ['Круг', 'Елф']];
+    const recipe = list => list.map(([name, design = '']) => ({ productId: (db.products.find(p => p.name === name) || {}).id, design, qty: 1 })).filter(r => r.productId);
+    for (const p of db.packages) {
+      const list = { 6: six, 9: nine, 12: twelve }[p.count];
+      if (p.name.startsWith('Мал подарок')) p.box ||= 'bag';
+      else if (list) { p.recipe ||= recipe(list); p.box ||= p.count === 12 ? 'large' : 'small'; }
+    }
+    db.catalogVersion = 20;
+  }
   save();
   await store.flush();
 }
@@ -518,7 +530,7 @@ app.get('/api/public', (req, res) => {
     settings: (({ orderEmail, ...s }) => ({ ...s, logo: s.logo || '/images/logo.svg' }))(db.settings),
     categories: db.categories,
     products: db.products.filter(p => p.active),
-    packages: db.packages.filter(p => p.active),
+    packages: db.packages.filter(p => p.active).map(({ recipe, box, ...p }) => p),
     gallery: [...db.gallery].sort((a, b) => b.createdAt - a.createdAt),
     reviews: db.reviews.filter(r => r.approved).sort((a, b) => b.createdAt - a.createdAt)
       .map(({ id, name, rating, text, photo, createdAt }) => ({ id, name, rating, text, photo, createdAt }))
@@ -740,7 +752,7 @@ app.post('/api/orders', rateLimit(10, 60 * 60 * 1000), (req, res) => {
             return p.name;
           });
         }
-        lines.push({ type: 'package', name: pk.name, qty, unit: pk.price, sum: pk.price * qty, cookies: names, mixed: pk.choose === false });
+        lines.push({ type: 'package', packageId: pk.id, name: pk.name, qty, unit: pk.price, sum: pk.price * qty, cookies: names, mixed: pk.choose === false });
         total += pk.price * qty; cookieCount += pk.count * qty;
       } else throw new Error('Невалидна ставка.');
     }
@@ -1091,11 +1103,22 @@ app.delete('/api/admin/products/:id/designs/:did', (req, res) => {
 });
 
 // Пакети
+const BOXES = ['small', 'large', 'bag'];
+// Состав на пакет: [{ productId, design, qty }] (од формата доаѓа како JSON текст)
+function packageRecipe(v) {
+  let list = v;
+  if (typeof v === 'string') { try { list = JSON.parse(v || '[]'); } catch { list = []; } }
+  return (Array.isArray(list) ? list : []).slice(0, 60).map(r => {
+    const p = db.products.find(x => x.id === r?.productId), qty = Math.min(100, Math.floor(num(r?.qty)));
+    return p && qty > 0 ? { productId: p.id, design: (p.designs || []).some(d => d.name === r.design) ? r.design : '', qty } : null;
+  }).filter(Boolean);
+}
 app.post('/api/admin/packages', upload.single('image'), (req, res) => {
   const b = req.body;
   const p = { id: uid(), name: str(b.name, 100), count: Math.max(1, Math.floor(num(b.count, 1))), price: num(b.price),
     description: str(b.description, 1000), active: b.active === undefined ? true : bool(b.active),
-    choose: b.choose === undefined ? false : bool(b.choose), tag: str(b.tag, 30), image: fileUrl(req.file) };
+    choose: b.choose === undefined ? false : bool(b.choose), tag: str(b.tag, 30), image: fileUrl(req.file),
+    box: BOXES.includes(b.box) ? b.box : '', recipe: packageRecipe(b.recipe) };
   if (!p.name) return res.status(400).json({ error: 'Внесете име.' });
   db.packages.push(p); save(); res.json(p);
 });
@@ -1109,6 +1132,8 @@ app.put('/api/admin/packages/:id', upload.single('image'), (req, res) => {
   if ('description' in b) p.description = str(b.description, 1000);
   if ('active' in b) p.active = bool(b.active);
   if ('choose' in b) p.choose = bool(b.choose);
+  if ('box' in b) p.box = BOXES.includes(b.box) ? b.box : '';
+  if ('recipe' in b) p.recipe = packageRecipe(b.recipe);
   if ('tag' in b) p.tag = str(b.tag, 30);
   if (bool(b.removeImage)) { removeUpload(p.image); p.image = ''; }
   if (req.file) { removeUpload(p.image); p.image = fileUrl(req.file); }
@@ -1183,7 +1208,7 @@ function manualOrder(b, o) {
     if (it.packageId) {
       const pk = db.packages.find(x => x.id === it.packageId);
       if (!pk) throw new Error('Невалиден пакет.');
-      line = { type: 'package', name: pk.name, qty, unit: num(pk.price), sum: num(pk.price) * qty, mixed: pk.choose === false };
+      line = { type: 'package', packageId: pk.id, name: pk.name, qty, unit: num(pk.price), sum: num(pk.price) * qty, mixed: pk.choose === false };
       count = pk.count * qty;
     } else if (it.productId) {
       const p = db.products.find(x => x.id === it.productId);

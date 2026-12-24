@@ -50,7 +50,7 @@
   .stat span { font-size: .8rem; color: var(--muted); font-weight: 600; }
 
   .rows { display: grid; gap: 14px; }
-  .row-card { padding: 22px 24px; display: grid; gap: 14px; }
+  .row-card { padding: 22px 24px; display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px; }
   .panel-title { font-family: var(--sans); font-size: .76rem; letter-spacing: .18em; text-transform: uppercase; color: var(--muted); font-weight: 800; margin: 0 0 14px; }
   .edit-grid { display: grid; grid-template-columns: 120px 1fr; gap: 20px; align-items: start; }
   .thumb-pick { cursor: pointer; display: grid; gap: 6px; justify-items: center; font-weight: 600; color: var(--muted); font-size: .76rem; }
@@ -106,6 +106,33 @@
     .cal-count { font-size: 0; }
     .cal-cell.has .cal-count::after { content: ''; width: 8px; height: 8px; border-radius: 50%; background: var(--wine); display: block; }
   }
+  /* Подготовка */
+  .prep-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(290px, 1fr)); gap: 16px; align-items: start; }
+  .prep-card { padding: 16px 18px; }
+  .prep-top { display: flex; align-items: center; gap: 14px; }
+  .prep-top img, .prep-top .d-ph { width: 56px; height: 56px; border-radius: 12px; object-fit: cover; flex: none; }
+  .prep-top b { flex: 1; min-width: 0; font-size: 1.02rem; }
+  .prep-num { font-family: var(--serif); font-size: 2.3rem; line-height: 1; font-weight: 700; color: var(--wine-dark); font-variant-numeric: lining-nums; }
+  .prep-list { list-style: none; margin: 12px 0 0; padding: 0; }
+  .prep-list li { display: flex; justify-content: space-between; gap: 12px; padding: 7px 0; border-top: 1px solid var(--line); font-size: .92rem; }
+  .prep-list li span small { display: block; color: var(--muted); }
+  .prep-list li > b { font-size: 1.05rem; }
+  .prep-table { width: 100%; border-collapse: collapse; font-size: .95rem; }
+  .prep-table th { text-align: right; font-size: .78rem; color: var(--muted); padding: 6px 8px; }
+  .prep-table th:first-child { text-align: left; }
+  .prep-table td { padding: 11px 8px; border-top: 1px solid var(--line); text-align: right; font-weight: 700; }
+  .prep-table td:first-child { text-align: left; font-weight: 600; }
+  .prep-table td small { display: block; color: var(--muted); font-weight: 500; }
+  .prep-h { font-size: 1.5rem; margin: 30px 0 14px; }
+  @media (max-width: 560px) {
+    .prep-pack { padding: 14px; }
+    .prep-table th, .prep-table td { padding-left: 4px; padding-right: 4px; }
+    .prep-table th { font-size: .68rem; }
+  }
+  .r-list { display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; margin: 12px 0; }
+  .r-row { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+  .r-row select { width: auto; flex: 1 1 110px; min-width: 0; max-width: 100%; padding: 9px 12px; }
+  .r-row input { width: 76px; padding: 9px 12px; }
   .due { display: grid; grid-template-columns: 1fr 1fr; gap: 22px; }
   @media (max-width: 700px) { .due { grid-template-columns: 1fr; } }
   .due-row { display: flex; justify-content: space-between; gap: 10px; align-items: center; padding: 10px 0; border-bottom: 1px solid var(--line); cursor: pointer; flex-wrap: wrap; font-size: .9rem; }
@@ -167,6 +194,7 @@
   </div>
 </div>
 <script src="/js/common.js"></script>
+<script src="/js/admin-prep.js"></script>
 <script src="/js/admin.js"></script>
 </body>
 </html>

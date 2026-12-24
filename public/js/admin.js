@@ -75,6 +75,7 @@
     ['dashboard', 'Преглед', I.dash, 'Брз преглед на продавницата'],
     ['orders', 'Нарачки', I.orders, 'Сите нарачки и барања за сопствен дизајн', () => D.orders.filter(o => o.status === 'нова').length],
     ['calendar', 'Календар', I.calendar, 'Нарачки по ден – според датумот „потребно до“'],
+    ['prep', 'Подготовка', I.check, 'Колку колачиња треба да направиш и колку кутии и кесички се потрошени'],
     ['products', 'Колачиња', I.cookieI, 'Додавајте и уредувајте колачиња, цени и димензии'],
     ['packages', 'Пакети', I.pkg, 'Пакети со број на колачиња и цена'],
     ['gallery', 'Галерија', I.image, 'Слики на страната Галерија'],
@@ -95,7 +96,7 @@
     $('#viewTitle').textContent = t[1]; $('#viewSub').textContent = t[3];
     $('#viewActions').innerHTML = '';
     const v = $('#view'); v.innerHTML = '';
-    ({ dashboard, orders, calendar, products, packages, gallery, reviews, messages, settings, account })[tab](v);
+    ({ dashboard, orders, calendar, prep, products, packages, gallery, reviews, messages, settings, account })[tab](v);
   }
   const go = id => { tab = id; render(); };
 
@@ -241,6 +242,60 @@
       noDate.forEach(o => nd.querySelector('.rows').appendChild(orderCard(o)));
       v.appendChild(nd);
     }
+  }
+
+  // ---------- Подготовка (броење колачиња, кутии и кесички) ----------
+  let prepStatuses = [...Prep.OPEN];
+  function prep(v) {
+    const R = Prep.compute(D, prepStatuses);
+    const bar = h(`<div class="card card-pad" style="margin-bottom:18px"><p class="panel-title" style="margin:0 0 10px">Кои нарачки се бројат</p>
+      <div class="actions">${Prep.OPEN.map(s => `<label class="toggle"><input type="checkbox" value="${s}" ${prepStatuses.includes(s) ? 'checked' : ''}> ${s} <span class="muted small">(${D.orders.filter(o => o.status === s).length})</span></label>`).join('')}</div>
+      <p class="muted small" style="margin:10px 0 0">Готовите, испорачаните и откажаните нарачки не се бројат тука.</p></div>`);
+    bar.querySelectorAll('input').forEach(i => i.onchange = () => { prepStatuses = [...bar.querySelectorAll('input:checked')].map(x => x.value); render(); });
+    v.appendChild(bar);
+    const all = R.total + R.customTotal + R.unknownTotal;
+    v.appendChild(h(`<div class="stats">
+      <div class="card stat"><span class="ico-wrap">${I.cookieI}</span><div><b>${all}</b><span>Колачиња за правење</span></div></div>
+      <div class="card stat"><span class="ico-wrap">${I.orders}</span><div><b>${R.orders}</b><span>${R.orders === 1 ? 'Нарачка' : 'Нарачки'}</span></div></div>
+      <div class="card stat"><span class="ico-wrap">${I.box}</span><div><b>${R.used.small + R.used.large}</b><span>Потрошени кутии</span></div></div>
+      <div class="card stat"><span class="ico-wrap">${I.pkg}</span><div><b>${R.used.bag}</b><span>Потрошени кесички</span></div></div></div>`));
+
+    const from = m => [...m].map(([n, q]) => `#${n} × ${q}`).join(', ');
+    v.appendChild(h('<h2 class="prep-h" style="margin-top:0">Колачиња за правење</h2>'));
+    const grid = h('<div class="prep-grid"></div>');
+    for (const it of R.list) {
+      const p = it.product, one = it.designs.length === 1 ? it.designs[0] : null;
+      const pic = (one && p?.designs?.find(d => d.name === one.name)?.image) || p?.image || (p?.images || [])[0];
+      grid.appendChild(h(`<div class="card prep-card"><div class="prep-top">${pic ? `<img src="${esc(pic)}" alt="">` : '<span class="d-ph"></span>'}<b>${esc(it.name)}</b><span class="prep-num">${it.total}</span></div>
+        <ul class="prep-list">${it.designs.map(d => d.name || p?.designs?.length
+          ? `<li><span>${esc(d.name || 'Дизајн по твој избор')}<small>${from(d.orders)}</small></span><b>${d.total}</b></li>`
+          : `<li><span><small>${from(d.orders)}</small></span></li>`).join('')}</ul></div>`));
+    }
+    if (R.unknown.length) {
+      const by = {};
+      for (const u of R.unknown) { const x = by[u.name] ||= { packs: 0, qty: 0, orders: new Map() }; x.packs += u.packs; x.qty += u.qty; x.orders.set(u.order.number, (x.orders.get(u.order.number) || 0) + u.packs); }
+      for (const [name, x] of Object.entries(by)) {
+        const c = h(`<div class="card prep-card" style="border:2px solid var(--gold)"><div class="prep-top"><b>${esc(name)}</b><span class="prep-num">${x.qty}</span></div>
+          <ul class="prep-list"><li><span>${x.packs} ${x.packs === 1 ? 'пакет' : 'пакети'} – составот не е внесен или не е целосен<small>${from(x.orders)}</small></span></li></ul>
+          <button class="btn btn-sm btn-outline" style="margin-top:8px">Внеси состав</button></div>`);
+        c.querySelector('button').onclick = () => go('packages');
+        grid.appendChild(c);
+      }
+    }
+    if (R.custom.length) grid.appendChild(h(`<div class="card prep-card"><div class="prep-top"><b>Сопствен дизајн</b><span class="prep-num">${R.customTotal}</span></div>
+      <ul class="prep-list">${R.custom.map(x => `<li><span>${esc(x.order.occasion || 'По желба')}<small>#${x.order.number} · ${esc(x.order.customer.name)}</small></span><b>${x.qty}</b></li>`).join('')}</ul></div>`));
+    v.appendChild(grid.children.length ? grid : h('<div class="card empty-state">Нема колачиња за правење.</div>'));
+
+    v.appendChild(h('<h2 class="prep-h">Кутии и кесички</h2>'));
+    const row = (label, key, sub = '') => `<tr><td>${label}${sub ? `<small>${sub}</small>` : ''}</td><td>${R.used[key]}</td><td>${R.need[key]}</td><td>${R.used[key] + R.need[key]}</td></tr>`;
+    const ls = R.used.looseSmall + R.need.looseSmall, ll = R.used.looseLarge + R.need.looseLarge;
+    const unk = R.used.unknown + R.need.unknown;
+    v.appendChild(h(`<div class="card card-pad prep-pack"><table class="prep-table"><thead><tr><th>Пакување</th><th>Потрошени</th><th>Уште требаат</th><th>Вкупно</th></tr></thead><tbody>
+      ${row('Кутија за 6 и 9', 'small', ls ? `од нив ${ls} за колачиња надвор од пакет` : '')}
+      ${row('Кутија за 12', 'large', ll ? `од нив ${ll} за колачиња надвор од пакет` : '')}
+      ${row('Кесичка (мал подарок)', 'bag')}
+      ${row('Поединечно пакување', 'wraps', 'колачиња спакувани секое посебно')}</tbody></table>
+      <p class="muted small" style="margin:14px 0 0">„Потрошени“ се од готовите и испорачаните нарачки. Колачиња што не се во пакет, а се спакувани заедно, се сметаат: до 9 во кутија за 6 и 9, од 10 до 12 во кутија за 12.${R.custom.length || D.orders.some(o => o.kind === 'custom') ? ' Кутиите за сопствен дизајн не се вклучени.' : ''}${unk ? ` <b>${unk} пакети немаат избрана кутија</b> – избери ја во „Пакети“.` : ''}</p></div>`));
   }
 
   // ---------- Рачно внесена нарачка (Instagram, Facebook, телефон...) ----------
@@ -504,13 +559,31 @@
         <label class="wide">Опис<input name="description" value="${esc(p.description)}"></label>
         ${p.image ? '<label class="toggle small"><input type="checkbox" name="removeImage"> Тргни ја сликата</label>' : ''}
       </div></div>
+      <details class="designs-admin"><summary><b>Состав и кутија</b> <span class="muted small r-sum"></span></summary>
+        <p class="muted small" style="margin:10px 0 0">Се користи само за броењето во „Подготовка“. Купувачите не го гледаат.</p>
+        <div class="fields" style="margin-top:12px"><label>Се пакува во<select name="box">${[['', '— не е избрано —'], ['small', 'Кутија за 6 и 9'], ['large', 'Кутија за 12'], ['bag', 'Кесичка']].map(([k, t]) => `<option value="${k}" ${(p.box || '') === k ? 'selected' : ''}>${t}</option>`).join('')}</select></label></div>
+        <div class="r-list"></div><button type="button" class="btn btn-sm btn-outline r-add">+ Додади колаче</button></details>
       <div class="order-head"><div class="actions"><label class="toggle"><input type="checkbox" name="active" ${p.active ? 'checked' : ''}> Видливо на страната</label>
         <label class="toggle"><input type="checkbox" name="choose" ${p.choose !== false ? 'checked' : ''}> Купувачот сам ги бира колачињата</label></div>
         <div class="actions">${isNew ? '' : '<button type="button" class="btn btn-sm btn-ghost del danger">Избриши</button>'}<button class="btn btn-sm">${isNew ? 'Додади пакет' : 'Зачувај'}</button></div></div>
     </form>`);
+    const rl = el.querySelector('.r-list');
+    const readRecipe = () => [...rl.children].map(r => { const [productId, design] = JSON.parse(r.querySelector('select').value); return { productId, design, qty: Number(r.querySelector('input').value) || 0 }; });
+    const sumRecipe = () => { const n = readRecipe().reduce((s, r) => s + r.qty, 0), c = Number(el.count.value) || 0; el.querySelector('.r-sum').textContent = `внесени ${n} од ${c} колачиња${n === c ? ' ✓' : ''}`; };
+    const addRecipe = (r = { productId: D.products[0]?.id, design: '', qty: 1 }) => {
+      const val = JSON.stringify([r.productId, r.design || '']);
+      const opts = D.products.map(x => `<optgroup label="${esc(x.name)}">${['', ...(x.designs || []).map(d => d.name)].map(d => { const k = JSON.stringify([x.id, d]); return `<option value="${esc(k)}" ${k === val ? 'selected' : ''}>${esc(x.name)}${d ? ' – ' + esc(d) : x.designs?.length ? ' (дизајн по избор)' : ''}</option>`; }).join('')}</optgroup>`).join('');
+      const row = h(`<div class="r-row"><select aria-label="Колаче">${opts}</select><input type="number" min="1" max="100" value="${esc(r.qty)}" aria-label="Број"><button type="button" class="btn btn-sm btn-ghost danger">Тргни</button></div>`);
+      row.querySelector('button').onclick = () => { row.remove(); sumRecipe(); };
+      row.oninput = sumRecipe; rl.appendChild(row);
+    };
+    (p.recipe || []).forEach(addRecipe); sumRecipe();
+    el.count.addEventListener('input', sumRecipe);
+    el.querySelector('.r-add').onclick = () => { addRecipe(); sumRecipe(); };
     el.onsubmit = act(async e => {
       e.preventDefault();
       const fd = new FormData(el);
+      fd.set('recipe', JSON.stringify(readRecipe()));
       fd.set('active', el.active.checked); fd.set('choose', el.choose.checked);
       if (el.removeImage) fd.set('removeImage', el.removeImage.checked);
       if (!el.image.files.length) fd.delete('image');

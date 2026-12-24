@@ -37,6 +37,7 @@ const Prep = (() => {
   function compute({ orders, products, packages }, statuses = OPEN) {
     const items = new Map(); // производ → { total, designs: дизајн → { total, orders } }
     const custom = [], unknown = [];
+    const small = { total: 0, packs: 0, orders: new Map(), items: new Map() }; // мали колачиња за кесички – никогаш не се мешаат со големите
     let total = 0;
     const add = (o, name, design, qty) => {
       const p = products.find(x => x.name === name);
@@ -57,6 +58,16 @@ const Prep = (() => {
         if (l.cookies?.length) { for (const n of l.cookies) add(o, n, '', qty); continue; } // купувачот сам избирал
         const pk = packageOf(l, packages);
         let left = (Number(pk?.count) || Number((String(l.name).match(/(\d+)\s*колач/) || [])[1]) || 0) * qty;
+        if (pk?.box === 'bag') {
+          small.total += left; small.packs += qty;
+          small.orders.set(o.number, (small.orders.get(o.number) || 0) + qty);
+          for (const r of pk.recipe || []) {
+            const p = products.find(x => x.id === r.productId);
+            const n = p && p.name + (r.design ? ' – ' + r.design : '');
+            if (n) small.items.set(n, (small.items.get(n) || 0) + r.qty * qty);
+          }
+          continue;
+        }
         for (const r of pk?.recipe || []) {
           const p = products.find(x => x.id === r.productId);
           if (!p) continue;
@@ -70,7 +81,7 @@ const Prep = (() => {
     for (const o of orders) if (DONE.includes(o.status)) packaging(o, packages, used);
     const list = [...items.values()].sort((a, b) => b.total - a.total || a.name.localeCompare(b.name))
       .map(i => ({ ...i, designs: [...i.designs.values()].sort((a, b) => b.total - a.total) }));
-    return { list, total, custom, customTotal: custom.reduce((s, x) => s + x.qty, 0), unknown, unknownTotal: unknown.reduce((s, x) => s + x.qty, 0), orders: open.length, need, used };
+    return { list, total, small, custom, customTotal: custom.reduce((s, x) => s + x.qty, 0), unknown, unknownTotal: unknown.reduce((s, x) => s + x.qty, 0), orders: open.length, need, used };
   }
   return { OPEN, DONE, compute, looseBoxes };
 })();

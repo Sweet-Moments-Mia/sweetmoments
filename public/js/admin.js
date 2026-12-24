@@ -255,13 +255,14 @@
     v.appendChild(bar);
     const all = R.total + R.customTotal + R.unknownTotal;
     v.appendChild(h(`<div class="stats">
-      <div class="card stat"><span class="ico-wrap">${I.cookieI}</span><div><b>${all}</b><span>Колачиња за правење</span></div></div>
+      <div class="card stat"><span class="ico-wrap">${I.cookieI}</span><div><b>${all}</b><span>Големи колачиња за правење</span></div></div>
+      <div class="card stat"><span class="ico-wrap">${I.cookieI}</span><div><b>${R.small.total}</b><span>Мали колачиња за кесички</span></div></div>
       <div class="card stat"><span class="ico-wrap">${I.orders}</span><div><b>${R.orders}</b><span>${R.orders === 1 ? 'Нарачка' : 'Нарачки'}</span></div></div>
       <div class="card stat"><span class="ico-wrap">${I.box}</span><div><b>${R.used.small + R.used.large}</b><span>Потрошени кутии</span></div></div>
       <div class="card stat"><span class="ico-wrap">${I.pkg}</span><div><b>${R.used.bag}</b><span>Потрошени кесички</span></div></div></div>`));
 
     const from = m => [...m].map(([n, q]) => `#${n} × ${q}`).join(', ');
-    v.appendChild(h('<h2 class="prep-h" style="margin-top:0">Колачиња за правење</h2>'));
+    v.appendChild(h('<h2 class="prep-h" style="margin-top:0">Големи колачиња</h2>'));
     const grid = h('<div class="prep-grid"></div>');
     for (const it of R.list) {
       const p = it.product, one = it.designs.length === 1 ? it.designs[0] : null;
@@ -284,7 +285,12 @@
     }
     if (R.custom.length) grid.appendChild(h(`<div class="card prep-card"><div class="prep-top"><b>Сопствен дизајн</b><span class="prep-num">${R.customTotal}</span></div>
       <ul class="prep-list">${R.custom.map(x => `<li><span>${esc(x.order.occasion || 'По желба')}<small>#${x.order.number} · ${esc(x.order.customer.name)}</small></span><b>${x.qty}</b></li>`).join('')}</ul></div>`));
-    v.appendChild(grid.children.length ? grid : h('<div class="card empty-state">Нема колачиња за правење.</div>'));
+    v.appendChild(grid.children.length ? grid : h('<div class="card empty-state">Нема големи колачиња за правење.</div>'));
+    if (R.small.packs) {
+      v.appendChild(h('<h2 class="prep-h">Мали колачиња за кесички</h2>'));
+      v.appendChild(h(`<div class="prep-grid"><div class="card prep-card"><div class="prep-top"><b>${R.small.packs} ${R.small.packs === 1 ? 'кесичка' : 'кесички'}</b><span class="prep-num">${R.small.total}</span></div>
+        <ul class="prep-list">${[...R.small.items].map(([n, q]) => `<li><span>${esc(n)}</span><b>${q}</b></li>`).join('')}<li><span><small>кесички по нарачка: ${from(R.small.orders)}</small></span></li></ul></div></div>`));
+    }
 
     v.appendChild(h('<h2 class="prep-h">Кутии и кесички</h2>'));
     const row = (label, key, sub = '') => `<tr><td>${label}${sub ? `<small>${sub}</small>` : ''}</td><td>${R.used[key]}</td><td>${R.need[key]}</td><td>${R.used[key] + R.need[key]}</td></tr>`;
